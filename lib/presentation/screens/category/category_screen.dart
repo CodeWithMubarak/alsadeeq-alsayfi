@@ -27,6 +27,7 @@ class CategoryScreen extends StatefulWidget {
 
 class _CategoryScreenState extends State<CategoryScreen> {
   String? _selectedSubcategoryId;
+  bool _isDescriptionExpanded = false;
   final Set<String> _precachedAssets = <String>{};
 
   void _precacheCategoryCovers(List<ProductModel> products) {
@@ -52,6 +53,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.categoryId != widget.categoryId) {
       _selectedSubcategoryId = null;
+      _isDescriptionExpanded = false;
       CatalogService.instance.ensureCategoryCoversHydrated(widget.categoryId);
     }
   }
@@ -239,13 +241,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              Text(
+                              _buildExpandableCategoryDescription(
+                                context,
                                 category.description,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  color: AppColors.textMuted,
-                                  height: 1.6,
-                                ),
+                                isDesktop,
                               ),
                             ],
                           ),
@@ -620,6 +619,124 @@ class _CategoryScreenState extends State<CategoryScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Displays a compact single-line category description snippet (< 1 line)
+  /// with an inline "قراءة المزيد" trigger on the same row, expanding on tap
+  /// to reveal the full description.
+  Widget _buildExpandableCategoryDescription(
+    BuildContext context,
+    String rawDescription,
+    bool isDesktop,
+  ) {
+    final description = rawDescription.trim();
+    if (description.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    const descStyle = TextStyle(
+      fontSize: 15,
+      color: AppColors.textMuted,
+      height: 1.6,
+    );
+    const actionStyle = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.bold,
+      color: AppColors.primaryGreen,
+      decoration: TextDecoration.underline,
+      decorationColor: AppColors.primaryGreen,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textDir = Directionality.maybeOf(context) ?? TextDirection.rtl;
+        final double previewWidthLimit =
+            isDesktop && constraints.maxWidth > 440.0
+                ? 440.0
+                : constraints.maxWidth;
+        final singleLinePreview =
+            description.replaceAll(RegExp(r'\s+'), ' ');
+
+        final actionPainter = TextPainter(
+          text: const TextSpan(text: 'قراءة المزيد', style: actionStyle),
+          maxLines: 1,
+          textDirection: textDir,
+        )..layout();
+
+        final double availableTextWidth =
+            (previewWidthLimit - actionPainter.width - 10.0)
+                .clamp(0.0, double.infinity);
+
+        final descPainter = TextPainter(
+          text: TextSpan(text: singleLinePreview, style: descStyle),
+          maxLines: 1,
+          textDirection: textDir,
+        )..layout(maxWidth: availableTextWidth);
+
+        final bool needsCollapse =
+            description.contains('\n') || descPainter.didExceedMaxLines;
+
+        if (!needsCollapse) {
+          return Text(description, style: descStyle);
+        }
+
+        if (_isDescriptionExpanded) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(description, style: descStyle),
+              const SizedBox(height: 6),
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _isDescriptionExpanded = false),
+                  child: Semantics(
+                    button: true,
+                    label: 'عرض أقل',
+                    child: const Text('عرض أقل', style: actionStyle),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: previewWidthLimit),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _isDescriptionExpanded = true),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        singleLinePreview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: descStyle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Semantics(
+                      button: true,
+                      label: 'قراءة المزيد',
+                      child: const Text('قراءة المزيد', style: actionStyle),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

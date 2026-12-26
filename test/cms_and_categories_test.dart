@@ -528,4 +528,75 @@ void main() {
     expect(find.textContaining('IP65'), findsNothing);
     expect(find.text('منتج محذوف قديم'), findsNothing);
   });
+
+  testWidgets(
+      'CategoryScreen shows single-line description with inline قراءة المزيد and expands on tap',
+      (WidgetTester tester) async {
+    const longDesc =
+        'يضم هذا القسم مجموعة متكاملة من صناديق العدادات الكهربائية بتصاميم ومقاسات متنوعة تناسب المباني السكنية والتجارية وتتوفر بخيارات متعددة مقاومة للصدأ.';
+    final catalog = CatalogService.instance;
+    catalog.debugSetStrictCloudForTest(true);
+    addTearDown(() => catalog.debugSetStrictCloudForTest(false));
+    catalog.debugApplyServerCategoriesForTest([
+      const CategoryModel(
+        id: 'boxes',
+        title: 'صناديق العدادات',
+        description: longDesc,
+        imageUrl: 'assets/images/box_top_v2.png',
+        iconCode: 'inventory_2',
+        productCount: 0,
+      ),
+    ]);
+    catalog.debugApplyServerCategorySnapshotForTest('boxes', const []);
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: CategoryScreen(
+              categoryId: 'boxes',
+              onNavigate: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final readMoreFinder = find.text('قراءة المزيد');
+    final snippetFinder = find.text(longDesc);
+    expect(readMoreFinder, findsOneWidget);
+    expect(snippetFinder, findsOneWidget);
+
+    final snippetWidget = tester.widget<Text>(snippetFinder);
+    expect(snippetWidget.maxLines, 1);
+
+    // Same vertical row check on mobile width
+    final snippetRect = tester.getRect(snippetFinder);
+    final readMoreRect = tester.getRect(readMoreFinder);
+    expect((snippetRect.center.dy - readMoreRect.center.dy).abs(), lessThan(8.0));
+    expect(snippetRect.height, lessThan(34.0));
+
+    // Tap "قراءة المزيد" to reveal full multi-line description
+    await tester.tap(readMoreFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('قراءة المزيد'), findsNothing);
+    expect(find.text('عرض أقل'), findsOneWidget);
+    final expandedWidget = tester.widget<Text>(find.text(longDesc));
+    expect(expandedWidget.maxLines, isNull);
+    expect(tester.getRect(find.text(longDesc)).height, greaterThan(45.0));
+
+    // Tap "عرض أقل" to collapse back to single-line + inline قراءة المزيد
+    await tester.tap(find.text('عرض أقل'));
+    await tester.pumpAndSettle();
+    expect(find.text('قراءة المزيد'), findsOneWidget);
+    expect(tester.widget<Text>(find.text(longDesc)).maxLines, 1);
+  });
 }
