@@ -65,10 +65,24 @@ class _CategoryScreenState extends State<CategoryScreen> {
       ]),
       builder: (context, _) {
         final content = SiteContentService.instance;
-        final category =
-            CatalogService.instance.getCategoryById(widget.categoryId) ??
-                FactoryData.getCategoryById(widget.categoryId);
+        final catalog = CatalogService.instance;
+        final isWaitingCloud = catalog.requireCloudVerification &&
+            (!catalog.isCategoriesReady ||
+                !catalog.isCategoryReady(widget.categoryId));
+        final category = catalog.getCategoryById(widget.categoryId) ??
+            (catalog.requireCloudVerification
+                ? null
+                : FactoryData.getCategoryById(widget.categoryId));
         final isDesktop = ResponsiveLayout.isDesktop(context);
+
+        if (isWaitingCloud) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 120.0),
+              child: CircularProgressIndicator(color: AppColors.primaryGreen),
+            ),
+          );
+        }
 
         if (category == null || !category.isVisible) {
           return Center(
@@ -450,54 +464,15 @@ class _CategoryScreenState extends State<CategoryScreen> {
     ProductModel product, {
     bool fillRowHeight = false,
   }) {
-    final bool isThulthTemplate = product.id == 'ac_thulth_clay' ||
-        product.id == 'ac_thulth_musallah';
-    final bool isMusallahNamed = product.name.contains('مسلح') ||
-        (!product.name.contains('طين') && product.id == 'ac_thulth_musallah');
     final String cardTitle = product.name.trim().isNotEmpty
         ? product.name.trim()
         : 'مكيف ثلث جدار مسلح';
 
-    final String shortText = product.shortDescription.trim();
-    final String detailedText = product.detailedDescription.trim();
-    final String cardDescription = shortText.isNotEmpty
-        ? shortText
-        : (isThulthTemplate
-            ? (isMusallahNamed
-                ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.'
-                : 'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.')
-            : detailedText);
-
-    final List<String> detailedBullets = detailedText
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .take(4)
-        .toList();
-    final List<String> cardHighlights = product.specifications.isNotEmpty
-        ? product.specifications.entries
-            .take(3)
-            .map((e) => '${e.key}: ${e.value}')
-            .toList()
-        : (detailedBullets.isNotEmpty
-            ? detailedBullets
-            : (isThulthTemplate
-                ? (isMusallahNamed
-                    ? const [
-                        'مناسب للتركيب على جدار مسلح أو بلك',
-                        'دفع هواء قوي وتبريد فعّال',
-                        'صناعة محلية بجودة موثوقة',
-                      ]
-                    : const [
-                        'مناسب للتركيب على جدار طين',
-                        'دفع هواء قوي وتبريد فعّال',
-                        'صناعة محلية بجودة موثوقة',
-                      ])
-                : [
-                    if (product.badge.trim().isNotEmpty) product.badge.trim(),
-                    if (product.code.trim().isNotEmpty)
-                      'رمز المنتج: ${product.code.trim()}',
-                  ]));
+    final content = SiteContentService.instance;
+    final String cardDescription =
+        content.resolveProductCardDescription(product);
+    final List<String> cardHighlights =
+        content.resolveProductCardHighlights(product);
 
     return Material(
       color: Colors.white,

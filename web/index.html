@@ -9,12 +9,16 @@
 
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
   <link rel="dns-prefetch" href="https://www.gstatic.com">
   <link rel="dns-prefetch" href="https://firestore.googleapis.com">
   <link rel="preload" as="script" href="flutter_bootstrap.js">
   <link rel="preload" as="script" href="main.dart.js">
+  <link rel="modulepreload" href="canvaskit/chromium/canvaskit.js">
   <link rel="preload" as="fetch" href="canvaskit/chromium/canvaskit.wasm" crossorigin>
+  <link rel="preload" as="fetch" href="assets/FontManifest.json" crossorigin>
+  <link rel="preload" as="font" type="font/ttf" href="assets/assets/fonts/Cairo-Regular.ttf" crossorigin>
+  <link rel="preload" as="font" type="font/ttf" href="assets/assets/fonts/Cairo-Bold.ttf" crossorigin>
+  <link rel="preload" as="fetch" href="assets/assets/thumbs/alsadeeq_logo_hq_v6.webp" crossorigin>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -54,6 +58,13 @@
     }
   </style>
   <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        for (var i = 0; i < regs.length; i++) {
+          regs[i].unregister();
+        }
+      }).catch(function () {});
+    }
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
     });

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsiddiq_factory/data/models/category_model.dart';
 import 'package:alsiddiq_factory/data/models/product_model.dart';
 import 'package:alsiddiq_factory/data/models/subcategory_model.dart';
 import 'package:alsiddiq_factory/data/services/admin_auth_service.dart';
@@ -8,6 +9,7 @@ import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/data/services/site_content_service.dart';
 import 'package:alsiddiq_factory/main.dart';
 import 'package:alsiddiq_factory/presentation/screens/admin/admin_dashboard_screen.dart';
+import 'package:alsiddiq_factory/presentation/screens/category/category_screen.dart';
 import 'package:alsiddiq_factory/presentation/screens/contact/contact_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -403,5 +405,127 @@ void main() {
     expect(restoreErr, isNull);
     expect(content.media('heroLogo').url, imgV1);
     expect(content.media('heroLogo').alt, 'Alt V1');
+  });
+
+  testWidgets('Admin product dialog pre-fills Thulth card descriptions & bullets and CMS edits update cards live', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // 1. Update fallback card description and bullets from SiteContentService
+    await SiteContentService.instance.updateText(
+      'thulthMusallahCardDesc',
+      'وصف مخصص لمكيف ثلث جدار مسلح من لوحة التحكم',
+    );
+    await SiteContentService.instance.updateText(
+      'thulthMusallahCardBullets',
+      'ميزة مخصصة 1\nميزة مخصصة 2',
+    );
+
+    final clayProd = CatalogService.instance.getProductById('ac_thulth_clay')!;
+    expect(
+      SiteContentService.instance.resolveProductCardDescription(clayProd),
+      'وصف مخصص لمكيف ثلث جدار مسلح من لوحة التحكم',
+    );
+    expect(
+      SiteContentService.instance.resolveProductCardHighlights(clayProd),
+      ['ميزة مخصصة 1', 'ميزة مخصصة 2'],
+    );
+
+    // 2. Verify Admin Dashboard pre-fills the visible card description in edit dialog
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.authorized,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AdminDashboardScreen(
+            isStandalone: true,
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إدارة المنتجات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('وصف مخصص لمكيف ثلث جدار مسلح من لوحة التحكم'), findsOneWidget);
+    await tester.tap(find.byTooltip('تعديل المنتج').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('وصف مخصص لمكيف ثلث جدار مسلح من لوحة التحكم'), findsWidgets);
+    expect(find.text('ميزة مخصصة 1\nميزة مخصصة 2'), findsOneWidget);
+  });
+
+  testWidgets('Strict cloud mode never flashes deleted seed or stale cached products before server verification', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({
+      'alsadeeq_products_v4': '[{"id":"deleted_legacy","categoryId":"boxes","name":"منتج محذوف قديم","code":"DEL-1","shortDescription":"","detailedDescription":"","imageUrl":"assets/images/box_top_v2.png"}]',
+      'alsadeeq_categories_v6': '[{"id":"cable_trays","title":"قسم محذوف قديم","description":"","imageUrl":"assets/images/cable_tray_full_v1.png","iconCode":"cable","productCount":2}]',
+    });
+
+    final catalog = CatalogService.instance;
+    addTearDown(() async {
+      catalog.debugSetStrictCloudForTest(false);
+      await catalog.init();
+    });
+
+    catalog.debugSetStrictCloudForTest(true);
+    await catalog.init();
+
+    // Legacy localStorage keys must be cleared and stale items never exposed
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('alsadeeq_products_v4'), isFalse);
+    expect(prefs.containsKey('alsadeeq_categories_v6'), isFalse);
+    expect(catalog.categories, isEmpty);
+    expect(catalog.products, isEmpty);
+    expect(catalog.isCategoriesReady, isFalse);
+    expect(catalog.isCategoryReady('boxes'), isFalse);
+
+    // CategoryScreen shows spinner while awaiting server confirmation (no box_01/box_02 flash)
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CategoryScreen(
+            categoryId: 'boxes',
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.textContaining('IP65'), findsNothing);
+    expect(find.text('منتج محذوف قديم'), findsNothing);
+
+    // Applying server snapshot renders strictly verified live items only
+    catalog.debugApplyServerCategoriesForTest([
+      const CategoryModel(
+        id: 'boxes',
+        title: 'صناديق العدادات',
+        description: 'وصف',
+        imageUrl: 'assets/images/box_top_v2.png',
+        iconCode: 'inventory_2',
+        productCount: 1,
+      ),
+    ]);
+    catalog.debugApplyServerCategorySnapshotForTest('boxes', [
+      const ProductModel(
+        id: 'prod_1798117933052',
+        categoryId: 'boxes',
+        name: 'صناديق عدادات الساحل',
+        code: 'BX-1',
+        shortDescription: '',
+        detailedDescription: '',
+        imageUrl: 'assets/images/box_top_v2.png',
+        specifications: {},
+      ),
+    ]);
+    await tester.pump();
+
+    expect(find.text('صناديق عدادات الساحل'), findsOneWidget);
+    expect(find.textContaining('IP65'), findsNothing);
+    expect(find.text('منتج محذوف قديم'), findsNothing);
   });
 }

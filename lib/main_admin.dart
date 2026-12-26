@@ -16,6 +16,7 @@ import 'presentation/screens/admin/admin_login_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
+  CatalogService.instance.enableStrictCloudVerification();
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,

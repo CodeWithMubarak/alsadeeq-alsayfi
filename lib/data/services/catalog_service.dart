@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -20,9 +21,14 @@ class CatalogService extends ChangeNotifier {
 
   CatalogService._internal();
 
-  static const String _categoriesKey = 'alsadeeq_categories_v6';
-  static const String _subcategoriesKey = 'alsadeeq_subcategories_v1';
-  static const String _productsKey = 'alsadeeq_products_v4';
+  static const String _categoriesKey = 'alsadeeq_categories_v7';
+  static const String _subcategoriesKey = 'alsadeeq_subcategories_v2';
+  static const String _productsKey = 'alsadeeq_products_v5';
+  static const List<String> _legacyCacheKeys = [
+    'alsadeeq_categories_v6',
+    'alsadeeq_subcategories_v1',
+    'alsadeeq_products_v4',
+  ];
 
   static const Set<String> coreCategoryIds = {
     'air_conditioners',
@@ -39,8 +45,140 @@ class CatalogService extends ChangeNotifier {
   List<SubcategoryModel> _subcategories = [];
   List<ProductModel> _products = [];
   bool _isInitialized = false;
+  bool _requireCloudSync = false;
+  bool _categoriesServerVerified = false;
+  bool _subcategoriesServerVerified = false;
+  bool _allProductsServerVerified = false;
+  final Set<String> _verifiedCategories = <String>{};
+  final Set<String> _verifiedProducts = <String>{};
+  List<CategoryModel> _cachedCloudCategories = const [];
+  List<SubcategoryModel> _cachedCloudSubcategories = const [];
+  List<ProductModel> _cachedCloudProducts = const [];
+  final Set<String> _offlineFallbackScopes = <String>{};
+  final Map<String, Timer> _offlineTimers = <String, Timer>{};
   Future<void> Function(List<ContentRevisionModel> revisions)?
       _debugBatchCommitOverride;
+
+  /// Enforces server-verified Firestore reads before rendering catalog items in
+  /// production Web apps so stale local or deleted seed products never flash.
+  void enableStrictCloudVerification() {
+    _requireCloudSync = true;
+  }
+
+  bool get requireCloudVerification => _requireCloudSync;
+
+  bool get isCategoriesReady =>
+      !_requireCloudSync ||
+      _categoriesServerVerified ||
+      _offlineFallbackScopes.contains('__categories__');
+
+  bool isCategoryReady(String categoryId) =>
+      !_requireCloudSync ||
+      _allProductsServerVerified ||
+      _verifiedCategories.contains(categoryId) ||
+      _offlineFallbackScopes.contains('cat:$categoryId');
+
+  bool isProductReady(String productId) =>
+      !_requireCloudSync ||
+      _allProductsServerVerified ||
+      _verifiedProducts.contains(productId) ||
+      _offlineFallbackScopes.contains('prod:$productId');
+
+  void _scheduleOfflineFallback(String scopeKey) {
+    if (!_requireCloudSync || _offlineTimers.containsKey(scopeKey)) return;
+    _offlineTimers[scopeKey] = Timer(const Duration(seconds: 6), () {
+      _offlineTimers.remove(scopeKey);
+      _activateOfflineFallback(scopeKey);
+    });
+  }
+
+  void _clearOfflineTimer(String scopeKey) {
+    _offlineTimers.remove(scopeKey)?.cancel();
+    _offlineFallbackScopes.remove(scopeKey);
+  }
+
+  void _activateOfflineFallback(String scopeKey) {
+    if (!_requireCloudSync) return;
+    bool changed = false;
+    if (scopeKey == '__categories__' && !_categoriesServerVerified) {
+      if (_cachedCloudCategories.isNotEmpty) {
+        _categories = _sortCategories(_cachedCloudCategories);
+      }
+      if (!_subcategoriesServerVerified && _cachedCloudSubcategories.isNotEmpty) {
+        _subcategories = _sortSubcategories(_cachedCloudSubcategories);
+      }
+      changed = _offlineFallbackScopes.add(scopeKey) || changed;
+    } else if (scopeKey.startsWith('cat:')) {
+      final cid = scopeKey.substring(4);
+      if (!_verifiedCategories.contains(cid) && !_allProductsServerVerified) {
+        final cached =
+            _cachedCloudProducts.where((p) => p.categoryId == cid).toList();
+        if (cached.isNotEmpty) {
+          _mergeScopedProducts(cached, categoryId: cid, persist: false);
+        }
+        changed = _offlineFallbackScopes.add(scopeKey) || changed;
+      }
+    } else if (scopeKey.startsWith('prod:')) {
+      final pid = scopeKey.substring(5);
+      if (!_verifiedProducts.contains(pid) && !_allProductsServerVerified) {
+        for (final p in _cachedCloudProducts) {
+          if (p.id == pid) {
+            _mergeScopedProducts([p], productId: pid, persist: false);
+            break;
+          }
+        }
+        changed = _offlineFallbackScopes.add(scopeKey) || changed;
+      }
+    } else if (scopeKey == '__all_products__' && !_allProductsServerVerified) {
+      if (_cachedCloudProducts.isNotEmpty) {
+        _products = _sortProducts(
+          _cachedCloudProducts.map(_hydrateProductSync).toList(),
+        );
+      }
+      changed = _offlineFallbackScopes.add(scopeKey) || changed;
+    }
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
+  @visibleForTesting
+  void debugSetStrictCloudForTest(bool enabled) {
+    _requireCloudSync = enabled;
+    _categoriesServerVerified = false;
+    _subcategoriesServerVerified = false;
+    _allProductsServerVerified = false;
+    _verifiedCategories.clear();
+    _verifiedProducts.clear();
+    _offlineFallbackScopes.clear();
+    for (final t in _offlineTimers.values) {
+      t.cancel();
+    }
+    _offlineTimers.clear();
+    _categories = [];
+    _subcategories = [];
+    _products = [];
+    _isInitialized = false;
+  }
+
+  @visibleForTesting
+  void debugApplyServerCategorySnapshotForTest(
+    String categoryId,
+    List<ProductModel> serverProducts,
+  ) {
+    _verifiedCategories.add(categoryId);
+    _offlineFallbackScopes.remove('cat:$categoryId');
+    _mergeScopedProducts(serverProducts, categoryId: categoryId);
+  }
+
+  @visibleForTesting
+  void debugApplyServerCategoriesForTest(List<CategoryModel> serverCategories) {
+    _categoriesServerVerified = true;
+    _offlineFallbackScopes.remove('__categories__');
+    _categories = _sortCategories(serverCategories);
+    _saveToStorage();
+    notifyListeners();
+  }
 
   @visibleForTesting
   void debugSetBatchCommitOverride(
@@ -80,6 +218,7 @@ class CatalogService extends ChangeNotifier {
   }
 
   void seedDefaultsSync() {
+    if (_requireCloudSync) return;
     if (_categories.isEmpty) {
       _categories = _sortCategories(List.from(FactoryData.categories));
     }
@@ -91,50 +230,69 @@ class CatalogService extends ChangeNotifier {
   Future<void> init() async {
     if (_isInitialized) return;
 
-    // 1. Instant Local Cache Load (Fast First Paint)
     try {
       final prefs = await SharedPreferences.getInstance();
+      for (final oldKey in _legacyCacheKeys) {
+        if (prefs.containsKey(oldKey)) {
+          await prefs.remove(oldKey);
+        }
+      }
       final catJson = prefs.getString(_categoriesKey);
       final subJson = prefs.getString(_subcategoriesKey);
       final prodJson = prefs.getString(_productsKey);
 
-      if (catJson != null && catJson.isNotEmpty) {
-        final List decoded = jsonDecode(catJson);
-        _categories = _sortCategories(
-          decoded
-              .map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e)))
-              .toList(),
-        );
-      } else {
-        _categories = _sortCategories(List.from(FactoryData.categories));
-      }
+      final loadedCats = (catJson != null && catJson.isNotEmpty)
+          ? _sortCategories(
+              (jsonDecode(catJson) as List)
+                  .map(
+                    (e) => CategoryModel.fromMap(Map<String, dynamic>.from(e)),
+                  )
+                  .toList(),
+            )
+          : <CategoryModel>[];
+      final loadedSubs = (subJson != null && subJson.isNotEmpty)
+          ? _sortSubcategories(
+              (jsonDecode(subJson) as List)
+                  .map(
+                    (e) =>
+                        SubcategoryModel.fromMap(Map<String, dynamic>.from(e)),
+                  )
+                  .toList(),
+            )
+          : <SubcategoryModel>[];
+      final loadedProds = (prodJson != null && prodJson.isNotEmpty)
+          ? (jsonDecode(prodJson) as List)
+              .map((e) => ProductModel.fromMap(Map<String, dynamic>.from(e)))
+              .toList()
+          : <ProductModel>[];
 
-      if (subJson != null && subJson.isNotEmpty) {
-        final List decoded = jsonDecode(subJson);
-        _subcategories = _sortSubcategories(
-          decoded
-              .map(
-                (e) => SubcategoryModel.fromMap(Map<String, dynamic>.from(e)),
-              )
-              .toList(),
-        );
+      if (_requireCloudSync) {
+        // Hold ONLY server-verified cache privately for offline fallback; never
+        // display unverified cached or static seed items before server confirms.
+        _cachedCloudCategories = loadedCats;
+        _cachedCloudSubcategories = loadedSubs;
+        _cachedCloudProducts = loadedProds;
+        if (!_categoriesServerVerified) _categories = [];
+        if (!_subcategoriesServerVerified) _subcategories = [];
+        if (!_allProductsServerVerified && _verifiedCategories.isEmpty && _verifiedProducts.isEmpty) {
+          _products = [];
+        }
       } else {
-        _subcategories = [];
-      }
-
-      if (prodJson != null && prodJson.isNotEmpty) {
-        final List decoded = jsonDecode(prodJson);
-        _products = decoded
-            .map((e) => ProductModel.fromMap(Map<String, dynamic>.from(e)))
-            .toList();
-      } else {
-        _products = List.from(FactoryData.products);
+        _categories = loadedCats.isNotEmpty
+            ? loadedCats
+            : _sortCategories(List.from(FactoryData.categories));
+        _subcategories = loadedSubs;
+        _products = loadedProds.isNotEmpty
+            ? loadedProds
+            : List.from(FactoryData.products);
       }
     } catch (e) {
       debugPrint('Error loading local cache: $e');
-      _categories = List.from(FactoryData.categories);
-      _subcategories = [];
-      _products = List.from(FactoryData.products);
+      if (!_requireCloudSync) {
+        _categories = List.from(FactoryData.categories);
+        _subcategories = [];
+        _products = List.from(FactoryData.products);
+      }
     }
 
     _isInitialized = true;
@@ -189,6 +347,8 @@ class CatalogService extends ChangeNotifier {
   bool _productsStreamStarted = false;
   final Set<String> _categoryProductStreams = <String>{};
   final Set<String> _productDocStreams = <String>{};
+  final Set<String> _pendingCategoryStreams = <String>{};
+  final Set<String> _pendingProductDocStreams = <String>{};
   String? _requestedCategoryHydration;
   final Set<String> _requestedProductHydrations = <String>{};
   static const String _chunkPrefix = 'fs_media://';
@@ -249,6 +409,8 @@ class CatalogService extends ChangeNotifier {
     List<ProductModel> incoming, {
     String? categoryId,
     String? productId,
+    String? removeProductId,
+    bool persist = true,
   }) {
     final Map<String, ProductModel> byId = {
       for (final p in _products) p.id: p,
@@ -260,11 +422,16 @@ class CatalogService extends ChangeNotifier {
             existing.categoryId == categoryId && !incomingIds.contains(id),
       );
     }
+    if (removeProductId != null) {
+      byId.remove(removeProductId);
+    }
     for (final raw in incoming) {
       byId[raw.id] = _hydrateProductSync(raw);
     }
     _products = _sortProducts(byId.values.toList());
-    _saveToStorage();
+    if (persist) {
+      _saveToStorage();
+    }
     notifyListeners();
     if (categoryId != null && _requestedCategoryHydration == categoryId) {
       ensureCategoryCoversHydrated(categoryId);
@@ -277,59 +444,110 @@ class CatalogService extends ChangeNotifier {
   /// Attaches a scoped Firestore listener for one category's products so
   /// browsing a category never downloads unrelated categories' documents.
   Future<void> ensureCategoryProductsLoaded(String categoryId) async {
-    if (Firebase.apps.isEmpty ||
-        _productsStreamStarted ||
-        _categoryProductStreams.contains(categoryId)) {
+    if (Firebase.apps.isEmpty) {
+      _pendingCategoryStreams.add(categoryId);
       return;
     }
+    if (_productsStreamStarted || _categoryProductStreams.contains(categoryId)) {
+      return;
+    }
+    _pendingCategoryStreams.remove(categoryId);
     _categoryProductStreams.add(categoryId);
+    final scopeKey = 'cat:$categoryId';
+    _scheduleOfflineFallback(scopeKey);
     try {
       FirebaseFirestore.instance
           .collection('products')
           .where('categoryId', isEqualTo: categoryId)
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (snapshot.docs.isNotEmpty || _cloudReady) {
+        if (_requireCloudSync &&
+            snapshot.metadata.isFromCache &&
+            !_verifiedCategories.contains(categoryId) &&
+            !_allProductsServerVerified) {
+          return;
+        }
+        if (!snapshot.metadata.isFromCache) {
+          _verifiedCategories.add(categoryId);
+          _clearOfflineTimer(scopeKey);
+        }
+        if (!snapshot.metadata.isFromCache ||
+            snapshot.docs.isNotEmpty ||
+            _cloudReady) {
           final rawList = snapshot.docs
               .map((doc) => ProductModel.fromMap(doc.data()))
               .toList();
-          _mergeScopedProducts(rawList, categoryId: categoryId);
+          _mergeScopedProducts(
+            rawList,
+            categoryId: categoryId,
+            persist: !snapshot.metadata.isFromCache,
+          );
         }
       }, onError: (e) {
         debugPrint('Firestore category($categoryId) stream error: $e');
+        _clearOfflineTimer(scopeKey);
+        _activateOfflineFallback(scopeKey);
       });
     } catch (e) {
       debugPrint('Firestore category($categoryId) lazy init error: $e');
+      _clearOfflineTimer(scopeKey);
+      _activateOfflineFallback(scopeKey);
     }
   }
 
   /// Attaches a single-document Firestore listener for one product so direct
   /// product links and details views never download the full catalog.
   Future<void> ensureSingleProductLoaded(String productId) async {
-    if (Firebase.apps.isEmpty ||
-        _productsStreamStarted ||
-        _productDocStreams.contains(productId)) {
+    if (Firebase.apps.isEmpty) {
+      _pendingProductDocStreams.add(productId);
       return;
     }
+    if (_productsStreamStarted || _productDocStreams.contains(productId)) {
+      return;
+    }
+    _pendingProductDocStreams.remove(productId);
     _productDocStreams.add(productId);
+    final scopeKey = 'prod:$productId';
+    _scheduleOfflineFallback(scopeKey);
     try {
       FirebaseFirestore.instance
           .collection('products')
           .doc(productId)
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .listen((doc) {
+        if (_requireCloudSync &&
+            doc.metadata.isFromCache &&
+            !_verifiedProducts.contains(productId) &&
+            !_allProductsServerVerified) {
+          return;
+        }
+        if (!doc.metadata.isFromCache) {
+          _verifiedProducts.add(productId);
+          _clearOfflineTimer(scopeKey);
+        }
         final data = doc.data();
         if (doc.exists && data != null) {
           _mergeScopedProducts(
             [ProductModel.fromMap(data)],
             productId: productId,
+            persist: !doc.metadata.isFromCache,
+          );
+        } else if (!doc.metadata.isFromCache) {
+          _mergeScopedProducts(
+            const [],
+            removeProductId: productId,
+            persist: true,
           );
         }
       }, onError: (e) {
         debugPrint('Firestore product($productId) stream error: $e');
+        _clearOfflineTimer(scopeKey);
+        _activateOfflineFallback(scopeKey);
       });
     } catch (e) {
       debugPrint('Firestore product($productId) lazy init error: $e');
+      _clearOfflineTimer(scopeKey);
+      _activateOfflineFallback(scopeKey);
     }
   }
 
@@ -338,17 +556,32 @@ class CatalogService extends ChangeNotifier {
   Future<void> ensureProductsLoaded() async {
     if (Firebase.apps.isEmpty || _productsStreamStarted) return;
     _productsStreamStarted = true;
+    const scopeKey = '__all_products__';
+    _scheduleOfflineFallback(scopeKey);
     try {
       FirebaseFirestore.instance
           .collection('products')
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (snapshot.docs.isNotEmpty || _cloudReady) {
+        if (_requireCloudSync &&
+            snapshot.metadata.isFromCache &&
+            !_allProductsServerVerified) {
+          return;
+        }
+        if (!snapshot.metadata.isFromCache) {
+          _allProductsServerVerified = true;
+          _clearOfflineTimer(scopeKey);
+        }
+        if (!snapshot.metadata.isFromCache ||
+            snapshot.docs.isNotEmpty ||
+            _cloudReady) {
           final rawList = snapshot.docs
               .map((doc) => ProductModel.fromMap(doc.data()))
               .toList();
           _products = _sortProducts(rawList.map(_hydrateProductSync).toList());
-          _saveToStorage();
+          if (!snapshot.metadata.isFromCache) {
+            _saveToStorage();
+          }
           notifyListeners();
           if (_requestedCategoryHydration != null) {
             ensureCategoryCoversHydrated(_requestedCategoryHydration!);
@@ -359,9 +592,13 @@ class CatalogService extends ChangeNotifier {
         }
       }, onError: (e) {
         debugPrint('Firestore products stream error: $e');
+        _clearOfflineTimer(scopeKey);
+        _activateOfflineFallback(scopeKey);
       });
     } catch (e) {
       debugPrint('Firestore products lazy init error: $e');
+      _clearOfflineTimer(scopeKey);
+      _activateOfflineFallback(scopeKey);
     }
   }
 
@@ -712,40 +949,82 @@ class CatalogService extends ChangeNotifier {
   }
 
   void _initFirestoreSync() {
+    if (Firebase.apps.isEmpty) return;
+    const catScope = '__categories__';
+    _scheduleOfflineFallback(catScope);
     try {
       // Realtime listener for Categories (read-only for storefront visitors)
       FirebaseFirestore.instance
           .collection('categories')
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (snapshot.docs.isNotEmpty || _cloudReady) {
+        if (_requireCloudSync &&
+            snapshot.metadata.isFromCache &&
+            !_categoriesServerVerified) {
+          return;
+        }
+        if (!snapshot.metadata.isFromCache) {
+          _categoriesServerVerified = true;
+          _clearOfflineTimer(catScope);
+        }
+        if (!snapshot.metadata.isFromCache ||
+            snapshot.docs.isNotEmpty ||
+            _cloudReady) {
           _categories = _sortCategories(
             snapshot.docs
                 .map((doc) => CategoryModel.fromMap(doc.data()))
                 .toList(),
           );
-          _saveToStorage();
+          if (!snapshot.metadata.isFromCache) {
+            _saveToStorage();
+          }
           notifyListeners();
         }
       }, onError: (e) {
         debugPrint('Firestore categories stream error: $e');
+        _clearOfflineTimer(catScope);
+        _activateOfflineFallback(catScope);
       });
 
       // Realtime listener for Subcategories (read-only for visitors)
       FirebaseFirestore.instance
           .collection('subcategories')
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
+        if (_requireCloudSync &&
+            snapshot.metadata.isFromCache &&
+            !_subcategoriesServerVerified) {
+          return;
+        }
+        if (!snapshot.metadata.isFromCache) {
+          _subcategoriesServerVerified = true;
+        }
         _subcategories = _sortSubcategories(
           snapshot.docs
               .map((doc) => SubcategoryModel.fromMap(doc.data()))
               .toList(),
         );
-        _saveToStorage();
+        if (!snapshot.metadata.isFromCache) {
+          _saveToStorage();
+        }
         notifyListeners();
       }, onError: (e) {
         debugPrint('Firestore subcategories stream error: $e');
       });
+
+      // Attach any category/product streams requested before Firebase initialized.
+      for (final cid in _pendingCategoryStreams.toList()) {
+        ensureCategoryProductsLoaded(cid);
+      }
+      if (_requestedCategoryHydration != null) {
+        ensureCategoryCoversHydrated(_requestedCategoryHydration!);
+      }
+      for (final pid in _pendingProductDocStreams.toList()) {
+        ensureSingleProductLoaded(pid);
+      }
+      for (final pid in _requestedProductHydrations.toList()) {
+        ensureProductMediaHydrated(pid);
+      }
     } catch (e) {
       debugPrint('Firestore sync initialization error: $e');
     }

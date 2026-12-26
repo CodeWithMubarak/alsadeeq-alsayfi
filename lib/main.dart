@@ -14,7 +14,7 @@ import 'presentation/routes/app_router.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
-  CatalogService.instance.seedDefaultsSync();
+  CatalogService.instance.enableStrictCloudVerification();
   SiteContentService.instance.seedDefaultsSync();
   runApp(const AlsiddiqFactoryApp());
   WidgetsBinding.instance.addPostFrameCallback((_) {

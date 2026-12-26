@@ -228,6 +228,35 @@ class ProductImageView extends StatelessWidget {
       );
     }
 
+    final fast = fastPlaceholderUrl?.trim();
+    if (fast != null && fast.startsWith('assets/')) {
+      return Image.asset(
+        fast,
+        width: width,
+        height: height,
+        fit: fit,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
+        gaplessPlayback: true,
+        isAntiAlias: true,
+        filterQuality: FilterQuality.high,
+        frameBuilder: _localFrameBuilder,
+        errorBuilder: (context, error, stackTrace) => Image.network(
+          trimmed,
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          gaplessPlayback: true,
+          isAntiAlias: true,
+          filterQuality: FilterQuality.high,
+          frameBuilder: _networkFrameBuilder,
+          errorBuilder: (context, error, stackTrace) => _fallback(),
+        ),
+      );
+    }
+
     return Image.network(
       trimmed,
       width: width,

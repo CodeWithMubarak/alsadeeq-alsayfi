@@ -707,7 +707,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          prod.shortDescription,
+                          SiteContentService.instance
+                              .resolveProductCardDescription(prod),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
@@ -1233,10 +1234,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final isEdit = product != null;
     final nameCtrl = TextEditingController(text: product?.name ?? '');
     final codeCtrl = TextEditingController(text: product?.code ?? '');
-    final shortDescCtrl =
-        TextEditingController(text: product?.shortDescription ?? '');
-    final detailedDescCtrl =
-        TextEditingController(text: product?.detailedDescription ?? '');
+    final siteContent = SiteContentService.instance;
+    final String initialShortDesc = product == null
+        ? ''
+        : (product.shortDescription.trim().isNotEmpty
+            ? product.shortDescription
+            : (SiteContentService.isThulthTemplate(product)
+                ? siteContent.resolveProductCardDescription(product)
+                : ''));
+    final String initialDetailedDesc = product == null
+        ? ''
+        : (product.detailedDescription.trim().isNotEmpty
+            ? product.detailedDescription
+            : (SiteContentService.isThulthTemplate(product)
+                ? siteContent.resolveProductCardHighlights(product).join('\n')
+                : ''));
+    final shortDescCtrl = TextEditingController(text: initialShortDesc);
+    final detailedDescCtrl = TextEditingController(text: initialDetailedDesc);
     final badgeCtrl = TextEditingController(text: product?.badge ?? '');
 
     String mainImage = product?.imageUrl ?? 'assets/images/ac_side.png';

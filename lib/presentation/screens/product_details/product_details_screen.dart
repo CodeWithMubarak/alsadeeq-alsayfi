@@ -7,7 +7,6 @@ import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
-import '../../../data/services/media_share_helper.dart';
 import '../../../data/services/site_content_service.dart';
 import '../../../data/services/whatsapp_inquiry_helper.dart';
 import '../../widgets/compact_whatsapp_button.dart';
@@ -37,6 +36,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   final Set<String> _precachedAssets = <String>{};
   bool _didScrollToInitialPhoto = false;
   bool _activationScheduled = false;
+  String _lastActivatedSignature = '';
 
   void _prewarmFastAsset(String rawUrl) {
     if (!mounted) return;
@@ -68,8 +68,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Future<void> _loadScopedProductAndVisiblePhotos() async {
     await CatalogService.instance.ensureSingleProductLoaded(widget.productId);
     if (!mounted) return;
-    final product = CatalogService.instance.getProductById(widget.productId) ??
-        FactoryData.getProductById(widget.productId);
+    final catalog = CatalogService.instance;
+    final product = catalog.getProductById(widget.productId) ??
+        (catalog.requireCloudVerification
+            ? null
+            : FactoryData.getProductById(widget.productId));
     if (product == null) return;
     final images = product.galleryImages.isNotEmpty
         ? product.galleryImages
@@ -130,6 +133,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ..clear()
         ..add(0)
         ..add(1);
+      _lastActivatedSignature = '';
       _seedInitialActivatedIndices();
       _loadScopedProductAndVisiblePhotos();
       _didScrollToInitialPhoto = false;
@@ -138,35 +142,23 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   void _scheduleViewportActivation(String productId, List<String> images) {
-    if (_activationScheduled) return;
+    final signature = '$productId|${images.length}|${images.join(',')}';
+    final bool imagesChanged = signature != _lastActivatedSignature;
+    if (_activationScheduled && !imagesChanged) return;
     _activationScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _activationScheduled = false;
       if (!mounted) return;
-      final viewportH = MediaQuery.sizeOf(context).height;
-      for (final idx in _activatedPhotoIndices.toList()) {
-        if (idx >= 0 && idx < images.length) {
-          _prewarmFastAsset(images[idx]);
-          CatalogService.instance
-              .ensureProductTokenHydrated(productId, images[idx]);
-        }
-      }
+      _lastActivatedSignature = signature;
       bool added = false;
       for (int i = 0; i < images.length; i++) {
-        if (_activatedPhotoIndices.contains(i)) continue;
-        final ro = _photoKeys[i + 1]?.currentContext?.findRenderObject();
-        if (ro is RenderBox && ro.hasSize) {
-          final dy = ro.localToGlobal(Offset.zero).dy;
-          if (dy <= viewportH + 1400 && dy + ro.size.height >= -500) {
-            _activatedPhotoIndices.add(i);
-            _prewarmFastAsset(images[i]);
-            if (i + 1 < images.length) {
-              _prewarmFastAsset(images[i + 1]);
-            }
-            added = true;
-            CatalogService.instance
-                .ensureProductTokenHydrated(productId, images[i]);
-          }
+        _prewarmFastAsset(images[i]);
+        if (_activatedPhotoIndices.add(i)) {
+          added = true;
+        }
+        if (!AppAssets.fastDisplayAssetFor(images[i]).startsWith('assets/')) {
+          CatalogService.instance
+              .ensureProductTokenHydrated(productId, images[i]);
         }
       }
       if (added && mounted) {
@@ -206,10 +198,22 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         SiteContentService.instance,
       ]),
       builder: (context, _) {
-        final product = CatalogService.instance.getProductById(widget.productId) ??
-            FactoryData.getProductById(widget.productId);
+        final catalog = CatalogService.instance;
+        final product = catalog.getProductById(widget.productId) ??
+            (catalog.requireCloudVerification
+                ? null
+                : FactoryData.getProductById(widget.productId));
         final isDesktop = ResponsiveLayout.isDesktop(context);
         final content = SiteContentService.instance;
+
+        if (product == null && !catalog.isProductReady(widget.productId)) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 120.0),
+              child: CircularProgressIndicator(color: AppColors.primaryGreen),
+            ),
+          );
+        }
 
         if (product == null) {
           return Center(
@@ -241,9 +245,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           );
         }
 
-        final category =
-            CatalogService.instance.getCategoryById(product.categoryId) ??
-                FactoryData.getCategoryById(product.categoryId);
+        final category = catalog.getCategoryById(product.categoryId) ??
+            (catalog.requireCloudVerification
+                ? null
+                : FactoryData.getCategoryById(product.categoryId));
 
         return _buildVerticalGalleryBody(
           context,
@@ -301,7 +306,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   ) {
     final images = _collectProductImages(product);
     for (final i in _activatedPhotoIndices) {
-      if (i >= 0 && i < images.length) {
+      if (i >= 0 &&
+          i < images.length &&
+          !AppAssets.fastDisplayAssetFor(images[i]).startsWith('assets/')) {
         CatalogService.instance.ensureProductTokenHydrated(
           product.id,
           images[i],
@@ -363,11 +370,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () {
                                   CatalogService.instance
-                                      .ensureProductMediaHydrated(product.id);
+                                      .ensureProductTokenHydrated(
+                                    product.id,
+                                    images[i],
+                                  );
                                   openStudioImageViewer(
                                     context,
                                     images: images,
                                     initialIndex: i,
+                                    productId: product.id,
                                   );
                                 },
                                 child: _activatedPhotoIndices.contains(i)
@@ -396,99 +407,31 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                               ),
                               const SizedBox(height: 10),
                               Center(
-                                child: Wrap(
-                                  alignment: WrapAlignment.center,
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    CompactWhatsAppButton(
-                                      label: 'استفسر عبر واتساب',
-                                      onPressed: () {
-                                        final waPhone = SiteContentService
-                                            .instance
-                                            .nonEmptyText(
-                                          'whatsappPrimary',
-                                          WhatsAppInquiryHelper
-                                              .defaultSalesPhone,
-                                        );
-                                        final sub = CatalogService.instance
-                                            .getSubcategoryById(
-                                          product.subcategoryId,
-                                        );
-                                        final waUrl = WhatsAppInquiryHelper
-                                            .buildWhatsAppUri(
-                                          phone: waPhone,
-                                          product: product,
-                                          imageUrl: images[i],
-                                          imageIndex: i,
-                                          category: category,
-                                          subcategory: sub,
-                                        );
-                                        _launchExternalUri(waUrl);
-                                      },
-                                    ),
-                                    if (MediaShareHelper.supportsFileShare())
-                                      CompactWhatsAppButton(
-                                        label: 'مشاركة الصورة والرسالة',
-                                        baseColor: const Color(0xFF0F766E),
-                                        hoverColor: const Color(0xFF149187),
-                                        onPressed: () async {
-                                          final sub = CatalogService.instance
-                                              .getSubcategoryById(
-                                            product.subcategoryId,
-                                          );
-                                          final msg = WhatsAppInquiryHelper
-                                              .buildInquiryMessage(
-                                            product: product,
-                                            imageUrl: images[i],
-                                            imageIndex: i,
-                                            category: category,
-                                            subcategory: sub,
-                                          );
-                                          final directUrl = WhatsAppInquiryHelper
-                                              .resolveDirectImageUrl(
-                                            images[i],
-                                            productId: product.id,
-                                            imageIndex: i,
-                                          );
-                                          final shared = await MediaShareHelper
-                                              .shareImageWithText(
-                                            imageUrl: images[i].startsWith(
-                                                    'data:image')
-                                                ? images[i]
-                                                : directUrl,
-                                            text: msg,
-                                            title: WhatsAppInquiryHelper
-                                                .resolveProductTitle(
-                                              product: product,
-                                              subcategory: sub,
-                                            ),
-                                            fallbackFileName:
-                                                '${product.id}_photo_${i + 1}',
-                                          );
-                                          if (!shared) {
-                                            final waPhone = SiteContentService
-                                                .instance
-                                                .nonEmptyText(
-                                              'whatsappPrimary',
-                                              WhatsAppInquiryHelper
-                                                  .defaultSalesPhone,
-                                            );
-                                            _launchExternalUri(
-                                              WhatsAppInquiryHelper
-                                                  .buildWhatsAppUri(
-                                                phone: waPhone,
-                                                product: product,
-                                                imageUrl: images[i],
-                                                imageIndex: i,
-                                                category: category,
-                                                subcategory: sub,
-                                              ),
-                                            );
-                                          }
-                                        },
-                                      ),
-                                  ],
+                                child: CompactWhatsAppButton(
+                                  label: 'استفسر عبر واتساب',
+                                  onPressed: () {
+                                    final waPhone = SiteContentService
+                                        .instance
+                                        .nonEmptyText(
+                                      'whatsappPrimary',
+                                      WhatsAppInquiryHelper
+                                          .defaultSalesPhone,
+                                    );
+                                    final sub = CatalogService.instance
+                                        .getSubcategoryById(
+                                      product.subcategoryId,
+                                    );
+                                    final waUrl = WhatsAppInquiryHelper
+                                        .buildWhatsAppUri(
+                                      phone: waPhone,
+                                      product: product,
+                                      imageUrl: images[i],
+                                      imageIndex: i,
+                                      category: category,
+                                      subcategory: sub,
+                                    );
+                                    _launchExternalUri(waUrl);
+                                  },
                                 ),
                               ),
                             ],

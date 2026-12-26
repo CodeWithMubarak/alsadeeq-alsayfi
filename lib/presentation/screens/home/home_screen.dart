@@ -409,7 +409,14 @@ class _HomeScreenState extends State<HomeScreen> {
               // THE HORIZONTAL LIST (مستطيل زجاجي ذو توهج خلفي أسود و3 صور جهة اليمين ووصف يسار)
               SizedBox(
                 height: listHeight,
-                child: ListView.builder(
+                child: !CatalogService.instance.isCategoriesReady &&
+                        categories.isEmpty
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primaryGreen,
+                        ),
+                      )
+                    : ListView.builder(
                   controller: _categoryScrollController,
                   scrollDirection: Axis.horizontal,
                   cacheExtent: 120,

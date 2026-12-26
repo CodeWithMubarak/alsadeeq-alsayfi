@@ -43,6 +43,23 @@
   ! Cache-Control
   Cache-Control: public, max-age=2592000, immutable
 
+# Always revalidate Flutter Web manifests so updated thumbs & assets are never mixed with stale manifests
+/assets/AssetManifest.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/AssetManifest.bin.json
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/FontManifest.json
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/NOTICES
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Product & catalog assets: 7d browser cache for heavy assets without re-downloading
 /assets/*
   ! Cache-Control

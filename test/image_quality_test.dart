@@ -201,11 +201,31 @@ void main() {
     expect(File(fastDisplay).lengthSync(), lessThan(200 * 1024));
     expect(File(fullProductImg).existsSync(), isTrue);
 
-    // Cloud 4.1MB chunk token also has a lightweight WebP preview
-    const fsChunkToken = 'fs_media://p_4a30400b_2bace600_4107026';
-    final fsFast = AppAssets.fastDisplayAssetFor(fsChunkToken);
-    expect(fsFast, 'assets/thumbs/p_4a30400b_2bace600_4107026.webp');
-    expect(File(fsFast).existsSync(), isTrue);
-    expect(File(fsFast).lengthSync(), lessThan(150 * 1024));
+    // Cloud chunk tokens across all categories (AC, refrigerators, boxes, electrical)
+    const cloudChunkTokens = [
+      'fs_media://p_4a30400b_2bace600_4107026', // ac_thulth_musallah cover (4.1MB)
+      'fs_media://p_2dca5c1f_12579000_4166218', // ac_thulth_clay cover (4.1MB)
+      'fs_media://p_4ab13bb0_267c800_4246538', // ac_01 cover (4.2MB)
+      'fs_media://p_62117fa3_41b9ea00_4476978', // ac_02 cover (4.4MB)
+      'fs_media://p_6d135698_1dc9e200_3790630', // prod_1797681420757 cover (3.7MB)
+      'fs_media://p_5c12693c_296ec400_3769794', // prod_1797681478466 cover (3.7MB)
+      'fs_media://p_7217e3d8_67b14200_4473938', // lac_jumbo_50 cover (4.4MB)
+      'fs_media://p_5bd28e80_6a683500_4162562', // refrigerator 40L cover (4.1MB)
+      'fs_media://p_5b73bea3_4e56400_3665550', // refrigerator 70L cover (3.6MB)
+      'fs_media://p_374d132b_27bcdc00_3585586', // refrigerator 70L hanging cover
+      'fs_media://p_50cee024_65d7ba00_4123254', // refrigerator 100L cover
+      'fs_media://p_79997eb0_1dd2f800_4231078', // refrigerator 200L cover
+      'fs_media://p_44d9fb34_6eabc500_3851634', // refrigerator 200L hanging cover
+      'fs_media://p_44cc336c_35451600_5605014', // boxes coast cover (5.6MB)
+      'fs_media://p_63ba606c_abe9200_5124638', // boxes coast buildings cover (5.1MB)
+      'fs_media://p_1dc27b70_7fc84e80_4514422', // boxes shabwah cover (4.5MB)
+      'fs_media://p_734641a7_3134100_3882442', // electrical panels cover (3.8MB)
+    ];
+    for (final token in cloudChunkTokens) {
+      final fast = AppAssets.fastDisplayAssetFor(token);
+      expect(fast, startsWith('assets/thumbs/'));
+      expect(File(fast).existsSync(), isTrue);
+      expect(File(fast).lengthSync(), lessThan(150 * 1024));
+    }
   });
 }

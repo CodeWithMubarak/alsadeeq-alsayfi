@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_strings.dart';
+import '../models/product_model.dart';
 import '../models/site_content_model.dart';
 import 'admin_session_bridge.dart';
 import 'firestore_persistence_helper.dart';
@@ -409,6 +410,38 @@ class SiteContentService extends ChangeNotifier {
       pageId: 'category_page',
       label: 'نص زر عرض صور المنتج والاستفسار',
       defaultValue: 'عرض كافة صور المنتج او الاستفسار',
+    ),
+    SiteTextFieldDef(
+      key: 'thulthMusallahCardDesc',
+      pageId: 'category_page',
+      label: 'وصف بطاقة مكيف ثلث (جدار مسلح)',
+      defaultValue:
+          'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.',
+      multiline: true,
+    ),
+    SiteTextFieldDef(
+      key: 'thulthMusallahCardBullets',
+      pageId: 'category_page',
+      label: 'نقاط مزايا بطاقة مكيف ثلث (جدار مسلح - سطر لكل نقطة ✓)',
+      defaultValue:
+          'مناسب للتركيب على جدار مسلح أو بلك\nدفع هواء قوي وتبريد فعّال\nصناعة محلية بجودة موثوقة',
+      multiline: true,
+    ),
+    SiteTextFieldDef(
+      key: 'thulthClayCardDesc',
+      pageId: 'category_page',
+      label: 'وصف بطاقة مكيف ثلث (جدار طين)',
+      defaultValue:
+          'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.',
+      multiline: true,
+    ),
+    SiteTextFieldDef(
+      key: 'thulthClayCardBullets',
+      pageId: 'category_page',
+      label: 'نقاط مزايا بطاقة مكيف ثلث (جدار طين - سطر لكل نقطة ✓)',
+      defaultValue:
+          'مناسب للتركيب على جدار طين\nدفع هواء قوي وتبريد فعّال\nصناعة محلية بجودة موثوقة',
+      multiline: true,
     ),
     SiteTextFieldDef(
       key: 'categoryNotFoundMsg',
@@ -1462,6 +1495,76 @@ class SiteContentService extends ChangeNotifier {
     _seedDefaultsInMemory();
     await _saveToCache();
     notifyListeners();
+  }
+
+  static bool isThulthTemplate(ProductModel product) =>
+      product.id == 'ac_thulth_clay' || product.id == 'ac_thulth_musallah';
+
+  static bool isMusallahThulth(ProductModel product) =>
+      product.name.contains('مسلح') ||
+      (!product.name.contains('طين') && product.id == 'ac_thulth_musallah');
+
+  /// Resolves the category card paragraph for [product], falling back to the
+  /// Admin-configurable Site Content defaults when product fields are blank.
+  String resolveProductCardDescription(ProductModel product) {
+    final shortText = product.shortDescription.trim();
+    if (shortText.isNotEmpty) return shortText;
+    if (isThulthTemplate(product)) {
+      return isMusallahThulth(product)
+          ? nonEmptyText(
+              'thulthMusallahCardDesc',
+              'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.',
+            )
+          : nonEmptyText(
+              'thulthClayCardDesc',
+              'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.',
+            );
+    }
+    return product.detailedDescription.trim();
+  }
+
+  /// Resolves the ✓ highlight lines shown beneath [product]'s card image.
+  List<String> resolveProductCardHighlights(ProductModel product) {
+    final bullets = product.detailedDescription
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .take(4)
+        .toList();
+    if (bullets.length >= 2) {
+      return bullets;
+    }
+    if (product.specifications.isNotEmpty) {
+      return product.specifications.entries
+          .take(3)
+          .map((e) => '${e.key}: ${e.value}')
+          .toList();
+    }
+    if (bullets.isNotEmpty) {
+      return bullets;
+    }
+    if (isThulthTemplate(product)) {
+      final rawBullets = isMusallahThulth(product)
+          ? nonEmptyText(
+              'thulthMusallahCardBullets',
+              'مناسب للتركيب على جدار مسلح أو بلك\nدفع هواء قوي وتبريد فعّال\nصناعة محلية بجودة موثوقة',
+            )
+          : nonEmptyText(
+              'thulthClayCardBullets',
+              'مناسب للتركيب على جدار طين\nدفع هواء قوي وتبريد فعّال\nصناعة محلية بجودة موثوقة',
+            );
+      return rawBullets
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .take(4)
+          .toList();
+    }
+    return [
+      if (product.badge.trim().isNotEmpty) product.badge.trim(),
+      if (product.code.trim().isNotEmpty)
+        'رمز المنتج: ${product.code.trim()}',
+    ];
   }
 
   @override

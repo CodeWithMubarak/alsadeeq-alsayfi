@@ -11,6 +11,7 @@ void openStudioImageViewer(
   BuildContext context, {
   required List<String> images,
   int initialIndex = 0,
+  String? productId,
 }) {
   if (images.isEmpty) return;
   final safeIndex = initialIndex.clamp(0, images.length - 1);
@@ -27,6 +28,7 @@ void openStudioImageViewer(
         child: StudioImageViewer(
           images: images,
           initialIndex: safeIndex,
+          productId: productId,
         ),
       ),
     ),
@@ -36,11 +38,13 @@ void openStudioImageViewer(
 class StudioImageViewer extends StatefulWidget {
   final List<String> images;
   final int initialIndex;
+  final String? productId;
 
   const StudioImageViewer({
     super.key,
     required this.images,
     this.initialIndex = 0,
+    this.productId,
   });
 
   @override
@@ -60,6 +64,17 @@ class _StudioImageViewerState extends State<StudioImageViewer> {
     _currentIndex = widget.initialIndex;
     _swipeStartIndex = widget.initialIndex;
     _pageController = PageController(initialPage: widget.initialIndex);
+    _hydrateZoomIndex(_currentIndex);
+  }
+
+  void _hydrateZoomIndex(int index) {
+    final pid = widget.productId;
+    if (pid == null || pid.isEmpty) return;
+    if (index < 0 || index >= widget.images.length) return;
+    CatalogService.instance.ensureProductTokenHydrated(
+      pid,
+      widget.images[index],
+    );
   }
 
   @override
@@ -109,6 +124,7 @@ class _StudioImageViewerState extends State<StudioImageViewer> {
       _currentIndex = target;
       _isCurrentPageZoomed = false;
     });
+    _hydrateZoomIndex(target);
     _pageController.animateToPage(
       target,
       duration: const Duration(milliseconds: 240),
@@ -136,6 +152,7 @@ class _StudioImageViewerState extends State<StudioImageViewer> {
                 _currentIndex = index;
                 _isCurrentPageZoomed = false;
               });
+              _hydrateZoomIndex(index);
             },
             itemBuilder: (context, index) {
               return _StudioZoomPage(

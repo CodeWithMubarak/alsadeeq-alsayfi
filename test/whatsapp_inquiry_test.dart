@@ -166,6 +166,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('استفسر عبر واتساب'), findsNWidgets(11));
+      expect(find.textContaining('مشاركة'), findsNothing);
       expect(find.byType(CompactWhatsAppButton), findsNWidgets(13));
     }
   });
