@@ -103,23 +103,24 @@ void main() {
       find.text(
         'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.text(
         'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.text('مناسب للتركيب على جدار طين'), findsOneWidget);
-    expect(find.text('مناسب للتركيب على جدار مسلح أو بلك'), findsOneWidget);
-    expect(find.text('دفع هواء قوي وتبريد فعّال'), findsWidgets);
-    expect(find.text('صناعة محلية بجودة موثوقة'), findsWidgets);
+    expect(find.text('مناسب للتركيب على جدار طين'), findsNothing);
+    expect(find.text('مناسب للتركيب على جدار مسلح أو بلك'), findsNothing);
+    expect(find.text('دفع هواء قوي وتبريد فعّال'), findsNothing);
+    expect(find.text('صناعة محلية بجودة موثوقة'), findsNothing);
     expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsWidgets);
 
     tester.view.physicalSize = const Size(375, 812);
     await tester.pump();
-    expect(find.text('مناسب للتركيب على جدار طين'), findsOneWidget);
+    expect(find.text('مكيف ثلث جدار طين'), findsOneWidget);
+    expect(find.text('مناسب للتركيب على جدار طين'), findsNothing);
 
     await tester.pumpWidget(
       MaterialApp(

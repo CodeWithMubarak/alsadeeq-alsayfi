@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsiddiq_factory/data/models/category_model.dart';
@@ -598,5 +599,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('قراءة المزيد'), findsOneWidget);
     expect(tester.widget<Text>(find.text(longDesc)).maxLines, 1);
+  });
+
+  testWidgets(
+      'CategoryScreen hides verbose description/bullets on product cards and applies hover glow on desktop',
+      (WidgetTester tester) async {
+    final catalog = CatalogService.instance;
+    catalog.debugSetStrictCloudForTest(true);
+    addTearDown(() => catalog.debugSetStrictCloudForTest(false));
+    catalog.debugApplyServerCategoriesForTest([
+      const CategoryModel(
+        id: 'air_conditioners',
+        title: 'المكيفات',
+        description: 'وصف قسم المكيفات',
+        imageUrl: 'assets/images/ac_main.png',
+        iconCode: 'ac_unit',
+        productCount: 1,
+      ),
+    ]);
+    catalog.debugApplyServerCategorySnapshotForTest('air_conditioners', [
+      const ProductModel(
+        id: 'ac_thulth_musallah',
+        categoryId: 'air_conditioners',
+        name: 'مكيف ثلث جدار مسلح',
+        code: 'AC-TM',
+        shortDescription: 'وصف بطاقة فرعية يجب إخفاؤه',
+        detailedDescription: 'ميزة فرعية 1\nميزة فرعية 2',
+        imageUrl: 'assets/images/ac_main.png',
+        specifications: {},
+      ),
+    ]);
+
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? navigatedRoute;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: CategoryScreen(
+              categoryId: 'air_conditioners',
+              onNavigate: (r) => navigatedRoute = r,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verbose description & bullet highlights must NOT appear on sub-product cards
+    expect(find.textContaining('وصف بطاقة فرعية يجب إخفاؤه'), findsNothing);
+    expect(find.textContaining('ميزة فرعية'), findsNothing);
+    expect(find.textContaining('مناسب للتركيب على جدار'), findsNothing);
+    expect(find.text('مكيف ثلث جدار مسلح'), findsOneWidget);
+    expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsOneWidget);
+
+    // Desktop mouse hover activates emerald glow without throwing
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('مكيف ثلث جدار مسلح')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('عرض كافة صور المنتج او الاستفسار'));
+    expect(navigatedRoute, '/product/ac_thulth_musallah');
   });
 }

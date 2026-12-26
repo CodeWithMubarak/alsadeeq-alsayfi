@@ -467,158 +467,15 @@ class _CategoryScreenState extends State<CategoryScreen> {
         ? product.name.trim()
         : 'مكيف ثلث جدار مسلح';
 
-    final content = SiteContentService.instance;
-    final String cardDescription =
-        content.resolveProductCardDescription(product);
-    final List<String> cardHighlights =
-        content.resolveProductCardHighlights(product);
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => widget.onNavigate('/product/${product.id}'),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.borderLight),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(8),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF0F8F3),
-                  border: Border(
-                    bottom: BorderSide(color: AppColors.borderLight),
-                  ),
-                ),
-                child: Text(
-                  cardTitle,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primaryGreenDark,
-                  ),
-                ),
-              ),
-
-              // Main Image as-is (Thulth template across all products)
-              ProductImageView(
-                imageUrl: AppAssets.fastDisplayAssetFor(product.imageUrl),
-                width: double.infinity,
-                cacheWidth: 960,
-                fit: BoxFit.fitWidth,
-                placeholder: Container(
-                  height: 240,
-                  color: AppColors.backgroundSoft,
-                  child: const Icon(
-                    Icons.precision_manufacturing_rounded,
-                    size: 48,
-                    color: AppColors.primaryGreen,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Highlight Description & Checkmarks under main image
-              if (cardDescription.isNotEmpty || cardHighlights.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (cardDescription.isNotEmpty)
-                        Text(
-                          cardDescription,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textBlack,
-                            height: 1.6,
-                          ),
-                        ),
-                      if (cardDescription.isNotEmpty &&
-                          cardHighlights.isNotEmpty)
-                        const SizedBox(height: 10),
-                      ...cardHighlights.map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.check_rounded,
-                                size: 17,
-                                color: AppColors.primaryGreen,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  item,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textDark,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              if (fillRowHeight) const Spacer(),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => widget.onNavigate('/product/${product.id}'),
-                    icon: const Icon(Icons.photo_library_outlined, size: 16),
-                    label: Text(
-                      SiteContentService.instance.text(
-                        'productCardGalleryBtn',
-                        'عرض كافة صور المنتج او الاستفسار',
-                      ),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryGreenSurface,
-                      foregroundColor: AppColors.primaryGreen,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      side: const BorderSide(
-                        color: AppColors.primaryGreen,
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return _HoverableProductCard(
+      title: cardTitle,
+      imageUrl: AppAssets.fastDisplayAssetFor(product.imageUrl),
+      buttonLabel: SiteContentService.instance.text(
+        'productCardGalleryBtn',
+        'عرض كافة صور المنتج او الاستفسار',
       ),
+      fillRowHeight: fillRowHeight,
+      onTap: () => widget.onNavigate('/product/${product.id}'),
     );
   }
 
@@ -737,6 +594,157 @@ class _CategoryScreenState extends State<CategoryScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Cohesive sub-product card template without verbose card text below the
+/// image, enhanced with a smooth emerald hover glow on desktop pointers.
+class _HoverableProductCard extends StatefulWidget {
+  final String title;
+  final String imageUrl;
+  final String buttonLabel;
+  final bool fillRowHeight;
+  final VoidCallback onTap;
+
+  const _HoverableProductCard({
+    required this.title,
+    required this.imageUrl,
+    required this.buttonLabel,
+    required this.fillRowHeight,
+    required this.onTap,
+  });
+
+  @override
+  State<_HoverableProductCard> createState() => _HoverableProductCardState();
+}
+
+class _HoverableProductCardState extends State<_HoverableProductCard> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.identity()
+          ..setTranslationRaw(0.0, _isHovered ? -6.0 : 0.0, 0.0),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _isHovered
+                ? AppColors.primaryGreen.withAlpha(185)
+                : AppColors.borderLight,
+            width: _isHovered ? 1.6 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(_isHovered ? 22 : 10),
+              blurRadius: _isHovered ? 26 : 12,
+              offset: Offset(0, _isHovered ? 12 : 4),
+            ),
+            BoxShadow(
+              color: AppColors.primaryGreen.withAlpha(_isHovered ? 85 : 0),
+              blurRadius: _isHovered ? 26 : 0,
+              spreadRadius: _isHovered ? 2 : 0,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _isHovered
+                        ? AppColors.primaryGreenSurface
+                        : const Color(0xFFF0F8F3),
+                    border: const Border(
+                      bottom: BorderSide(color: AppColors.borderLight),
+                    ),
+                  ),
+                  child: Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryGreenDark,
+                    ),
+                  ),
+                ),
+                ClipRect(
+                  child: AnimatedScale(
+                    scale: _isHovered ? 1.02 : 1.0,
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    child: ProductImageView(
+                      imageUrl: widget.imageUrl,
+                      width: double.infinity,
+                      cacheWidth: 960,
+                      fit: BoxFit.fitWidth,
+                      placeholder: Container(
+                        height: 240,
+                        color: AppColors.backgroundSoft,
+                        child: const Icon(
+                          Icons.precision_manufacturing_rounded,
+                          size: 48,
+                          color: AppColors.primaryGreen,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.fillRowHeight) const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: widget.onTap,
+                      icon: const Icon(Icons.photo_library_outlined, size: 16),
+                      label: Text(
+                        widget.buttonLabel,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _isHovered
+                            ? AppColors.primaryGreen
+                            : AppColors.primaryGreenSurface,
+                        foregroundColor:
+                            _isHovered ? Colors.white : AppColors.primaryGreen,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(
+                          color: AppColors.primaryGreen,
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
