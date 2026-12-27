@@ -34,7 +34,24 @@
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
-# Immutable 30d cache for generated WebP thumbs and bundled Cairo fonts
+# Generic /assets/* fallback MUST come before specific manifest & immutable asset rules
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+# Immutable 30d cache for bundled Flutter Web assets (/assets/assets/...) and top-level paths
+/assets/assets/thumbs/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/assets/images/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, immutable
+
 /assets/thumbs/*
   ! Cache-Control
   Cache-Control: public, max-age=2592000, immutable
@@ -43,7 +60,7 @@
   ! Cache-Control
   Cache-Control: public, max-age=2592000, immutable
 
-# Always revalidate Flutter Web manifests so updated thumbs & assets are never mixed with stale manifests
+# Always revalidate Flutter Web manifests AFTER /assets/* so updated thumbs & assets are never mixed with stale manifests
 /assets/AssetManifest.bin
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
@@ -59,11 +76,6 @@
 /assets/NOTICES
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
-
-# Product & catalog assets: 7d browser cache for heavy assets without re-downloading
-/assets/*
-  ! Cache-Control
-  Cache-Control: public, max-age=604800
 
 # Flutter CanvasKit engine artifacts
 /canvaskit/*

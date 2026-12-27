@@ -464,12 +464,16 @@ class _StudioZoomPageState extends State<_StudioZoomPage>
     required double height,
   }) {
     final fastUrl = AppAssets.fastDisplayAssetFor(trimmedUrl);
+    final bundledOriginal = AppAssets.originalAssetFor(trimmedUrl);
     return ListenableBuilder(
       listenable: CatalogService.instance,
       builder: (context, _) {
-        final effectiveUrl = CatalogService.instance.resolveTokenIfCached(
-          trimmedUrl,
-        );
+        final effectiveUrl = (bundledOriginal != trimmedUrl &&
+                bundledOriginal.startsWith('assets/'))
+            ? bundledOriginal
+            : CatalogService.instance.resolveTokenIfCached(
+                trimmedUrl,
+              );
         final resolvedFast = AppAssets.fastDisplayAssetFor(effectiveUrl);
         final placeholder = (resolvedFast != effectiveUrl &&
                 resolvedFast.startsWith('assets/'))

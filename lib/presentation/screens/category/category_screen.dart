@@ -698,7 +698,11 @@ class _HoverableProductCardState extends State<_HoverableProductCard> {
                     child: ProductImageView(
                       imageUrl: widget.imageUrl,
                       width: double.infinity,
-                      cacheWidth: 960,
+                      cacheWidth: widget.imageUrl.startsWith('assets/thumbs/')
+                          ? null
+                          : (MediaQuery.devicePixelRatioOf(context) * 640)
+                              .round()
+                              .clamp(960, 1800),
                       fit: BoxFit.fitWidth,
                       placeholder: Container(
                         height: 240,

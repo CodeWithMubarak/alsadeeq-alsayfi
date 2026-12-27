@@ -47,12 +47,13 @@ class AppAssets {
     'assets/images/ac_thulth_musallah_09.jpg': 'assets/thumbs/ac_thulth_musallah_09.webp',
     'assets/images/ac_thulth_musallah_10.jpg': 'assets/thumbs/ac_thulth_musallah_10.webp',
     'assets/images/ac_thulth_musallah_11.jpg': 'assets/thumbs/ac_thulth_musallah_11.webp',
-    // Fast WebP previews for all 98 Firestore media_chunks across every category
+    // Fast WebP previews for Firestore media_chunks (existing + newly extracted)
     'fs_media://p_10cadc0_7c218800_2076534': 'assets/thumbs/p_10cadc0_7c218800_2076534.webp',
     'fs_media://p_11862078_57b71000_89079': 'assets/thumbs/p_11862078_57b71000_89079.webp',
     'fs_media://p_1366bfb0_3f2e0800_5892850': 'assets/thumbs/p_1366bfb0_3f2e0800_5892850.webp',
     'fs_media://p_13aecdb0_70658680_4496490': 'assets/thumbs/p_13aecdb0_70658680_4496490.webp',
     'fs_media://p_15b55444_6502c00_3903746': 'assets/thumbs/p_15b55444_6502c00_3903746.webp',
+    'fs_media://p_16742b77_42b1e780_4778286': 'assets/thumbs/p_16742b77_42b1e780_4778286.webp',
     'fs_media://p_169553c4_2a5a8700_3798350': 'assets/thumbs/p_169553c4_2a5a8700_3798350.webp',
     'fs_media://p_17cc446c_174fc600_5958858': 'assets/thumbs/p_17cc446c_174fc600_5958858.webp',
     'fs_media://p_18329c64_22174400_2076534': 'assets/thumbs/p_18329c64_22174400_2076534.webp',
@@ -66,6 +67,7 @@ class AppAssets {
     'fs_media://p_204fc03c_5003a400_5502286': 'assets/thumbs/p_204fc03c_5003a400_5502286.webp',
     'fs_media://p_24f34030_1ba62700_3871630': 'assets/thumbs/p_24f34030_1ba62700_3871630.webp',
     'fs_media://p_25d4f950_6bfaca00_4410614': 'assets/thumbs/p_25d4f950_6bfaca00_4410614.webp',
+    'fs_media://p_25e3ad4_15a2b600_3880718': 'assets/thumbs/p_25e3ad4_15a2b600_3880718.webp',
     'fs_media://p_2613f17c_248ed600_118407': 'assets/thumbs/p_2613f17c_248ed600_118407.webp',
     'fs_media://p_28c79d50_71ea6800_4200910': 'assets/thumbs/p_28c79d50_71ea6800_4200910.webp',
     'fs_media://p_2992172c_74741e80_4924730': 'assets/thumbs/p_2992172c_74741e80_4924730.webp',
@@ -73,12 +75,16 @@ class AppAssets {
     'fs_media://p_2b4bfd08_4b68800_4526302': 'assets/thumbs/p_2b4bfd08_4b68800_4526302.webp',
     'fs_media://p_2c26ca1c_46a2ce00_5181178': 'assets/thumbs/p_2c26ca1c_46a2ce00_5181178.webp',
     'fs_media://p_2d3e69c2_663a2c00_89895': 'assets/thumbs/p_2d3e69c2_663a2c00_89895.webp',
+    'fs_media://p_2d62bc5_c537000_3749690': 'assets/thumbs/p_2d62bc5_c537000_3749690.webp',
     'fs_media://p_2dca5c1f_12579000_4166218': 'assets/thumbs/p_2dca5c1f_12579000_4166218.webp',
     'fs_media://p_2e17966c_7b0d1c00_3813298': 'assets/thumbs/p_2e17966c_7b0d1c00_3813298.webp',
     'fs_media://p_2e89480_6223c200_2087298': 'assets/thumbs/p_2e89480_6223c200_2087298.webp',
     'fs_media://p_2ee4cab8_34d00000_128091': 'assets/thumbs/p_2ee4cab8_34d00000_128091.webp',
+    'fs_media://p_2f7aca2e_3a7dedc0_4129874': 'assets/thumbs/p_2f7aca2e_3a7dedc0_4129874.webp',
+    'fs_media://p_31baf8d5_d80cf00_3233714': 'assets/thumbs/p_31baf8d5_d80cf00_3233714.webp',
     'fs_media://p_324611b2_4a189600_1900762': 'assets/thumbs/p_324611b2_4a189600_1900762.webp',
     'fs_media://p_3261d818_7bcfb000_4339694': 'assets/thumbs/p_3261d818_7bcfb000_4339694.webp',
+    'fs_media://p_32b1b534_43116400_4160298': 'assets/thumbs/p_32b1b534_43116400_4160298.webp',
     'fs_media://p_3425ab38_4cc07600_95807': 'assets/thumbs/p_3425ab38_4cc07600_95807.webp',
     'fs_media://p_35ce8d80_4ea84300_3663466': 'assets/thumbs/p_35ce8d80_4ea84300_3663466.webp',
     'fs_media://p_36872d6c_14a90600_3617962': 'assets/thumbs/p_36872d6c_14a90600_3617962.webp',
@@ -95,6 +101,7 @@ class AppAssets {
     'fs_media://p_44cc336c_35451600_5605014': 'assets/thumbs/p_44cc336c_35451600_5605014.webp',
     'fs_media://p_44d9fb34_6eabc500_3851634': 'assets/thumbs/p_44d9fb34_6eabc500_3851634.webp',
     'fs_media://p_44eb16b0_4129e800_4886998': 'assets/thumbs/p_44eb16b0_4129e800_4886998.webp',
+    'fs_media://p_48470f19_25f4fc00_5122870': 'assets/thumbs/p_48470f19_25f4fc00_5122870.webp',
     'fs_media://p_48b06190_4b31d000_114627': 'assets/thumbs/p_48b06190_4b31d000_114627.webp',
     'fs_media://p_48d779d9_3fc3f000_4578242': 'assets/thumbs/p_48d779d9_3fc3f000_4578242.webp',
     'fs_media://p_48e89c9c_62c7f100_5006786': 'assets/thumbs/p_48e89c9c_62c7f100_5006786.webp',
@@ -104,9 +111,12 @@ class AppAssets {
     'fs_media://p_4e0659c0_77d81c40_86679': 'assets/thumbs/p_4e0659c0_77d81c40_86679.webp',
     'fs_media://p_50cee024_65d7ba00_4123254': 'assets/thumbs/p_50cee024_65d7ba00_4123254.webp',
     'fs_media://p_51951a98_5c5fac00_93247': 'assets/thumbs/p_51951a98_5c5fac00_93247.webp',
+    'fs_media://p_51a9009c_2dc6ab00_3663310': 'assets/thumbs/p_51a9009c_2dc6ab00_3663310.webp',
     'fs_media://p_53b2d398_66ef1900_95667': 'assets/thumbs/p_53b2d398_66ef1900_95667.webp',
+    'fs_media://p_541683c4_7b2a5400_4228818': 'assets/thumbs/p_541683c4_7b2a5400_4228818.webp',
     'fs_media://p_55359460_de13100_3520798': 'assets/thumbs/p_55359460_de13100_3520798.webp',
     'fs_media://p_5604ccd4_74bca780_2087302': 'assets/thumbs/p_5604ccd4_74bca780_2087302.webp',
+    'fs_media://p_573e8c8_7ce82a00_5871090': 'assets/thumbs/p_573e8c8_7ce82a00_5871090.webp',
     'fs_media://p_5836c0d8_73ad1980_4971786': 'assets/thumbs/p_5836c0d8_73ad1980_4971786.webp',
     'fs_media://p_5b73bea3_4e56400_3665550': 'assets/thumbs/p_5b73bea3_4e56400_3665550.webp',
     'fs_media://p_5bd28e80_6a683500_4162562': 'assets/thumbs/p_5bd28e80_6a683500_4162562.webp',
@@ -118,15 +128,18 @@ class AppAssets {
     'fs_media://p_64139a78_56217400_115183': 'assets/thumbs/p_64139a78_56217400_115183.webp',
     'fs_media://p_64649654_50e98580_98975': 'assets/thumbs/p_64649654_50e98580_98975.webp',
     'fs_media://p_667d6168_59aad800_2087302': 'assets/thumbs/p_667d6168_59aad800_2087302.webp',
+    'fs_media://p_6a20245c_73e8f9c0_5589350': 'assets/thumbs/p_6a20245c_73e8f9c0_5589350.webp',
     'fs_media://p_6ba1b0b8_70220200_93419': 'assets/thumbs/p_6ba1b0b8_70220200_93419.webp',
     'fs_media://p_6d135698_1dc9e200_3790630': 'assets/thumbs/p_6d135698_1dc9e200_3790630.webp',
     'fs_media://p_7217e3d8_67b14200_4473938': 'assets/thumbs/p_7217e3d8_67b14200_4473938.webp',
     'fs_media://p_7246d998_75070000_4471382': 'assets/thumbs/p_7246d998_75070000_4471382.webp',
     'fs_media://p_734641a7_3134100_3882442': 'assets/thumbs/p_734641a7_3134100_3882442.webp',
+    'fs_media://p_744bfc68_293d5c00_5307230': 'assets/thumbs/p_744bfc68_293d5c00_5307230.webp',
     'fs_media://p_7499f90e_75455700_5797394': 'assets/thumbs/p_7499f90e_75455700_5797394.webp',
     'fs_media://p_75333528_4353300_3478746': 'assets/thumbs/p_75333528_4353300_3478746.webp',
     'fs_media://p_75e71f00_50163400_95519': 'assets/thumbs/p_75e71f00_50163400_95519.webp',
     'fs_media://p_76054948_6ff6dc00_3666734': 'assets/thumbs/p_76054948_6ff6dc00_3666734.webp',
+    'fs_media://p_78783fa4_281a5800_3583574': 'assets/thumbs/p_78783fa4_281a5800_3583574.webp',
     'fs_media://p_78cc01c0_75cf9e00_3742258': 'assets/thumbs/p_78cc01c0_75cf9e00_3742258.webp',
     'fs_media://p_78da090a_58622800_131935': 'assets/thumbs/p_78da090a_58622800_131935.webp',
     'fs_media://p_794cd87a_65d3bb20_4385170': 'assets/thumbs/p_794cd87a_65d3bb20_4385170.webp',
@@ -137,11 +150,14 @@ class AppAssets {
     'fs_media://p_7c09ac1_1b45bc00_5584202': 'assets/thumbs/p_7c09ac1_1b45bc00_5584202.webp',
     'fs_media://p_7c36d06c_287d3c00_3090702': 'assets/thumbs/p_7c36d06c_287d3c00_3090702.webp',
     'fs_media://p_7f39e630_14c320a0_3952682': 'assets/thumbs/p_7f39e630_14c320a0_3952682.webp',
+    'fs_media://p_7f4d8f28_4dcffe00_2926010': 'assets/thumbs/p_7f4d8f28_4dcffe00_2926010.webp',
     'fs_media://p_7f852f10_4c1aa000_3889034': 'assets/thumbs/p_7f852f10_4c1aa000_3889034.webp',
     'fs_media://p_7f9b078c_7afada00_4679486': 'assets/thumbs/p_7f9b078c_7afada00_4679486.webp',
     'fs_media://p_7fb46f4d_48feea80_5835990': 'assets/thumbs/p_7fb46f4d_48feea80_5835990.webp',
     'fs_media://p_8bf0a68_2785c200_5191950': 'assets/thumbs/p_8bf0a68_2785c200_5191950.webp',
+    'fs_media://p_8d76bb7_3a8bc300_4814258': 'assets/thumbs/p_8d76bb7_3a8bc300_4814258.webp',
     'fs_media://p_b4759e_4190c400_4657118': 'assets/thumbs/p_b4759e_4190c400_4657118.webp',
+    'fs_media://p_b571689_70104200_5958838': 'assets/thumbs/p_b571689_70104200_5958838.webp',
     'fs_media://p_bbf285c_70ca4006_4689238': 'assets/thumbs/p_bbf285c_70ca4006_4689238.webp',
     'fs_media://p_e074ff4_6973a600_3498346': 'assets/thumbs/p_e074ff4_6973a600_3498346.webp',
     'fs_media://p_eb44eb0_21a49200_4288142': 'assets/thumbs/p_eb44eb0_21a49200_4288142.webp',
@@ -157,6 +173,61 @@ class AppAssets {
     'https://images.unsplash.com/photo-1508739773434-c26b3d09e071?auto=format&fit=crop&w=800&q=80': 'assets/thumbs/panel_bl_v2.webp',
   };
 
+  // Full-resolution originals archived in assets/images/ without compression or cropping
+  static const Map<String, String> _originalAssetMap = {
+    'fs_media://p_11862078_57b71000_89079': 'assets/images/p_11862078_57b71000_89079.jpg',
+    'fs_media://p_15b55444_6502c00_3903746': 'assets/images/p_15b55444_6502c00_3903746.png',
+    'fs_media://p_16742b77_42b1e780_4778286': 'assets/images/p_16742b77_42b1e780_4778286.png',
+    'fs_media://p_19d46467_441ee000_134931': 'assets/images/p_19d46467_441ee000_134931.jpg',
+    'fs_media://p_1b8f9660_6a839a00_129527': 'assets/images/p_1b8f9660_6a839a00_129527.jpg',
+    'fs_media://p_24f34030_1ba62700_3871630': 'assets/images/p_24f34030_1ba62700_3871630.png',
+    'fs_media://p_25e3ad4_15a2b600_3880718': 'assets/images/p_25e3ad4_15a2b600_3880718.png',
+    'fs_media://p_2613f17c_248ed600_118407': 'assets/images/p_2613f17c_248ed600_118407.jpg',
+    'fs_media://p_2d3e69c2_663a2c00_89895': 'assets/images/p_2d3e69c2_663a2c00_89895.jpg',
+    'fs_media://p_2d62bc5_c537000_3749690': 'assets/images/p_2d62bc5_c537000_3749690.png',
+    'fs_media://p_2dca5c1f_12579000_4166218': 'assets/images/p_2dca5c1f_12579000_4166218.png',
+    'fs_media://p_2e17966c_7b0d1c00_3813298': 'assets/images/p_2e17966c_7b0d1c00_3813298.png',
+    'fs_media://p_2ee4cab8_34d00000_128091': 'assets/images/p_2ee4cab8_34d00000_128091.jpg',
+    'fs_media://p_2f7aca2e_3a7dedc0_4129874': 'assets/images/p_2f7aca2e_3a7dedc0_4129874.png',
+    'fs_media://p_31baf8d5_d80cf00_3233714': 'assets/images/p_31baf8d5_d80cf00_3233714.png',
+    'fs_media://p_32b1b534_43116400_4160298': 'assets/images/p_32b1b534_43116400_4160298.png',
+    'fs_media://p_3425ab38_4cc07600_95807': 'assets/images/p_3425ab38_4cc07600_95807.jpg',
+    'fs_media://p_3c66dbac_56133a00_116695': 'assets/images/p_3c66dbac_56133a00_116695.jpg',
+    'fs_media://p_3d9fe6e1_42a466c0_3919114': 'assets/images/p_3d9fe6e1_42a466c0_3919114.png',
+    'fs_media://p_3db056a0_2a3b1000_122771': 'assets/images/p_3db056a0_2a3b1000_122771.jpg',
+    'fs_media://p_3ecf7e68_67118700_106371': 'assets/images/p_3ecf7e68_67118700_106371.jpg',
+    'fs_media://p_4109edcc_598b5600_131467': 'assets/images/p_4109edcc_598b5600_131467.jpg',
+    'fs_media://p_44cc336c_35451600_5605014': 'assets/images/p_44cc336c_35451600_5605014.png',
+    'fs_media://p_48470f19_25f4fc00_5122870': 'assets/images/p_48470f19_25f4fc00_5122870.png',
+    'fs_media://p_48b06190_4b31d000_114627': 'assets/images/p_48b06190_4b31d000_114627.jpg',
+    'fs_media://p_4a30400b_2bace600_4107026': 'assets/images/p_4a30400b_2bace600_4107026.png',
+    'fs_media://p_4ab13bb0_267c800_4246538': 'assets/images/p_4ab13bb0_267c800_4246538.png',
+    'fs_media://p_4e0659c0_77d81c40_86679': 'assets/images/p_4e0659c0_77d81c40_86679.jpg',
+    'fs_media://p_51951a98_5c5fac00_93247': 'assets/images/p_51951a98_5c5fac00_93247.jpg',
+    'fs_media://p_51a9009c_2dc6ab00_3663310': 'assets/images/p_51a9009c_2dc6ab00_3663310.png',
+    'fs_media://p_53b2d398_66ef1900_95667': 'assets/images/p_53b2d398_66ef1900_95667.jpg',
+    'fs_media://p_541683c4_7b2a5400_4228818': 'assets/images/p_541683c4_7b2a5400_4228818.png',
+    'fs_media://p_573e8c8_7ce82a00_5871090': 'assets/images/p_573e8c8_7ce82a00_5871090.png',
+    'fs_media://p_5c12693c_296ec400_3769794': 'assets/images/p_5c12693c_296ec400_3769794.png',
+    'fs_media://p_5c9cdece_1943b800_125319': 'assets/images/p_5c9cdece_1943b800_125319.jpg',
+    'fs_media://p_62117fa3_41b9ea00_4476978': 'assets/images/p_62117fa3_41b9ea00_4476978.png',
+    'fs_media://p_64139a78_56217400_115183': 'assets/images/p_64139a78_56217400_115183.jpg',
+    'fs_media://p_64649654_50e98580_98975': 'assets/images/p_64649654_50e98580_98975.jpg',
+    'fs_media://p_6a20245c_73e8f9c0_5589350': 'assets/images/p_6a20245c_73e8f9c0_5589350.png',
+    'fs_media://p_6ba1b0b8_70220200_93419': 'assets/images/p_6ba1b0b8_70220200_93419.jpg',
+    'fs_media://p_6d135698_1dc9e200_3790630': 'assets/images/p_6d135698_1dc9e200_3790630.png',
+    'fs_media://p_7217e3d8_67b14200_4473938': 'assets/images/p_7217e3d8_67b14200_4473938.png',
+    'fs_media://p_744bfc68_293d5c00_5307230': 'assets/images/p_744bfc68_293d5c00_5307230.png',
+    'fs_media://p_75e71f00_50163400_95519': 'assets/images/p_75e71f00_50163400_95519.jpg',
+    'fs_media://p_78783fa4_281a5800_3583574': 'assets/images/p_78783fa4_281a5800_3583574.png',
+    'fs_media://p_78da090a_58622800_131935': 'assets/images/p_78da090a_58622800_131935.jpg',
+    'fs_media://p_7b631df0_8820b00_96887': 'assets/images/p_7b631df0_8820b00_96887.jpg',
+    'fs_media://p_7f4d8f28_4dcffe00_2926010': 'assets/images/p_7f4d8f28_4dcffe00_2926010.png',
+    'fs_media://p_7f852f10_4c1aa000_3889034': 'assets/images/p_7f852f10_4c1aa000_3889034.png',
+    'fs_media://p_8d76bb7_3a8bc300_4814258': 'assets/images/p_8d76bb7_3a8bc300_4814258.png',
+    'fs_media://p_b571689_70104200_5958838': 'assets/images/p_b571689_70104200_5958838.png',
+  };
+
   /// Returns a lightweight WebP preview asset for Home/card thumbnails while
   /// keeping original full-resolution assets untouched for product & zoom views.
   static String previewAssetFor(String url) {
@@ -164,11 +235,18 @@ class AppAssets {
     return _previewThumbMap[trimmed] ?? trimmed;
   }
 
-  /// Returns the sharp WebP display asset (up to 1280px) for fast initial
+  /// Returns the sharp WebP display asset (up to 900px) for fast initial
   /// rendering in cards, galleries, and as the instant backdrop before lossless
   /// original resolution upgrades inside Zoom.
   static String fastDisplayAssetFor(String url) {
     final trimmed = url.trim();
     return _previewThumbMap[trimmed] ?? _fastDisplayMap[trimmed] ?? trimmed;
+  }
+
+  /// Returns the bundled untouched full-resolution asset in `assets/images/`
+  /// when archived locally so Zoom displays native resolution cleanly.
+  static String originalAssetFor(String url) {
+    final trimmed = url.trim();
+    return _originalAssetMap[trimmed] ?? trimmed;
   }
 }

@@ -1,14 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:alsiddiq_factory/core/constants/app_assets.dart';
+import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/data/services/image_upload_codec.dart';
 import 'package:alsiddiq_factory/presentation/widgets/category_card.dart';
 import 'package:alsiddiq_factory/data/models/category_model.dart';
 import 'package:alsiddiq_factory/presentation/widgets/product_image_view.dart';
+import 'package:alsiddiq_factory/presentation/widgets/studio_image_viewer.dart';
 
 Uint8List _decodeUriBytes(String dataUri) {
   final comma = dataUri.indexOf(',');
@@ -167,6 +169,9 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(ProductImageView), findsOneWidget);
+    final imgView =
+        tester.widget<ProductImageView>(find.byType(ProductImageView));
+    expect(imgView.fit, BoxFit.contain);
   });
 
   test('Cable tray category PNG stays high-res with transparent corners and zero dark RGB bleed', () {
@@ -220,6 +225,23 @@ void main() {
       'fs_media://p_63ba606c_abe9200_5124638', // boxes coast buildings cover (5.1MB)
       'fs_media://p_1dc27b70_7fc84e80_4514422', // boxes shabwah cover (4.5MB)
       'fs_media://p_734641a7_3134100_3882442', // electrical panels cover (3.8MB)
+      // Newly recovered tokens (ref_01, cable trays, AC ducts, refrigerators, boxes, panels)
+      'fs_media://p_31baf8d5_d80cf00_3233714', // ref_01 cover
+      'fs_media://p_744bfc68_293d5c00_5307230', // cable tray cover
+      'fs_media://p_16742b77_42b1e780_4778286', // cable tray gallery
+      'fs_media://p_573e8c8_7ce82a00_5871090', // cable tray gallery
+      'fs_media://p_6a20245c_73e8f9c0_5589350', // cable tray gallery
+      'fs_media://p_b571689_70104200_5958838', // cable tray gallery
+      'fs_media://p_8d76bb7_3a8bc300_4814258', // ac ducts cover
+      'fs_media://p_32b1b534_43116400_4160298', // ref 40L
+      'fs_media://p_51a9009c_2dc6ab00_3663310', // ref 70L
+      'fs_media://p_78783fa4_281a5800_3583574', // ref 70L hanging
+      'fs_media://p_2f7aca2e_3a7dedc0_4129874', // ref 100L
+      'fs_media://p_541683c4_7b2a5400_4228818', // ref 200L
+      'fs_media://p_7f4d8f28_4dcffe00_2926010', // boxes wadi
+      'fs_media://p_2d62bc5_c537000_3749690', // boxes buildings 1
+      'fs_media://p_48470f19_25f4fc00_5122870', // boxes buildings 2
+      'fs_media://p_25e3ad4_15a2b600_3880718', // electrical panels
     ];
     for (final token in cloudChunkTokens) {
       final fast = AppAssets.fastDisplayAssetFor(token);
@@ -227,5 +249,71 @@ void main() {
       expect(File(fast).existsSync(), isTrue);
       expect(File(fast).lengthSync(), lessThan(150 * 1024));
     }
+
+    // All recovered Firestore tokens map cleanly to untouched original assets for zoom
+    for (final token in [
+      'fs_media://p_31baf8d5_d80cf00_3233714',
+      'fs_media://p_744bfc68_293d5c00_5307230',
+      'fs_media://p_4a30400b_2bace600_4107026',
+      'fs_media://p_2dca5c1f_12579000_4166218',
+      'fs_media://p_4ab13bb0_267c800_4246538',
+      'fs_media://p_8d76bb7_3a8bc300_4814258',
+    ]) {
+      final orig = AppAssets.originalAssetFor(token);
+      expect(orig, startsWith('assets/images/'));
+      expect(File(orig).existsSync(), isTrue);
+      expect(File(orig).lengthSync(), greaterThan(500 * 1024));
+    }
+  });
+
+  testWidgets('StudioImageViewer loads untouched archived original for zoom',
+      (WidgetTester tester) async {
+    const token = 'fs_media://p_31baf8d5_d80cf00_3233714';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: StudioImageViewer(
+            images: [token],
+            initialIndex: 0,
+            productId: 'ref_01',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final pv = tester.widget<ProductImageView>(find.byType(ProductImageView));
+    expect(pv.imageUrl, 'assets/images/p_31baf8d5_d80cf00_3233714.png');
+    expect(pv.fastPlaceholderUrl, 'assets/thumbs/p_31baf8d5_d80cf00_3233714.webp');
+    expect(pv.fit, BoxFit.contain);
+  });
+
+  test('CatalogService retains untouched fs_media roots and split parts during product edits', () {
+    final retained = CatalogService.resolveRetainedMediaChunkIds(
+      imageUrls: const [
+        'fs_media://p_existing_multi',
+        'fs_media://p_existing_single',
+      ],
+      newChunkIds: const ['p_newly_uploaded'],
+      existingChunkDocs: const [
+        MapEntry('p_existing_multi_p0', {'data': 'part0', 'partOf': 'p_existing_multi'}),
+        MapEntry('p_existing_multi', {
+          'parts': ['p_existing_multi_p0', 'p_existing_multi_p1'],
+          'totalLength': 1000,
+        }),
+        MapEntry('p_existing_multi_p1', {'data': 'part1'}),
+        MapEntry('p_existing_single', {'data': 'single'}),
+        MapEntry('p_removed_old', {'parts': ['p_removed_old_p0']}),
+        MapEntry('p_removed_old_p0', {'data': 'old', 'partOf': 'p_removed_old'}),
+      ],
+    );
+
+    expect(retained.contains('p_existing_multi'), isTrue);
+    expect(retained.contains('p_existing_multi_p0'), isTrue);
+    expect(retained.contains('p_existing_multi_p1'), isTrue);
+    expect(retained.contains('p_existing_single'), isTrue);
+    expect(retained.contains('p_newly_uploaded'), isTrue);
+    expect(retained.contains('p_removed_old'), isFalse);
+    expect(retained.contains('p_removed_old_p0'), isFalse);
   });
 }

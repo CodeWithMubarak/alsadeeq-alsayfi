@@ -853,6 +853,41 @@ class CatalogService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Computes all chunk document IDs (roots and split `parts`) that must be
+  /// preserved in `media_chunks` for [imageUrls] alongside [newChunkIds].
+  @visibleForTesting
+  static Set<String> resolveRetainedMediaChunkIds({
+    required Iterable<String> imageUrls,
+    required Iterable<String> newChunkIds,
+    required Iterable<MapEntry<String, Map<String, dynamic>>> existingChunkDocs,
+  }) {
+    final retained = <String>{...newChunkIds};
+    for (final raw in imageUrls) {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith(_chunkPrefix)) {
+        final rootId = trimmed.substring(_chunkPrefix.length).trim();
+        if (rootId.isNotEmpty) {
+          retained.add(rootId);
+        }
+      }
+    }
+    for (final entry in existingChunkDocs) {
+      if (retained.contains(entry.key)) {
+        final rawParts = entry.value['parts'];
+        if (rawParts is List) {
+          retained.addAll(rawParts.whereType<String>());
+        }
+      }
+    }
+    for (final entry in existingChunkDocs) {
+      final partOf = entry.value['partOf'];
+      if (partOf is String && retained.contains(partOf)) {
+        retained.add(entry.key);
+      }
+    }
+    return retained;
+  }
+
   Future<String?> _syncProductWithMedia(
     ProductModel product, {
     bool merge = false,
@@ -869,7 +904,15 @@ class CatalogService extends ChangeNotifier {
           <String, Map<String, dynamic>>{};
 
       String encodeField(String value) {
-        if (!value.startsWith('data:image')) return value;
+        if (!value.startsWith('data:image')) {
+          if (value.startsWith(_chunkPrefix)) {
+            final existingId = value.substring(_chunkPrefix.length).trim();
+            if (existingId.isNotEmpty) {
+              usedChunkIds.add(existingId);
+            }
+          }
+          return value;
+        }
         if (inlineChars + value.length <= _maxInlineMediaChars) {
           inlineChars += value.length;
           return value;
@@ -909,11 +952,18 @@ class CatalogService extends ChangeNotifier {
         await chunksCol.doc(entry.key).set(entry.value);
       }
 
-      // Clean up stale chunks no longer referenced by this product
+      // Clean up stale chunks no longer referenced by this product while
+      // preserving existing `fs_media://` tokens that were kept untouched.
       try {
         final existingChunks = await chunksCol.get();
+        final retainedChunkIds = resolveRetainedMediaChunkIds(
+          imageUrls: [cloudMain, ...cloudGallery],
+          newChunkIds: usedChunkIds,
+          existingChunkDocs: existingChunks.docs
+              .map((doc) => MapEntry(doc.id, doc.data())),
+        );
         for (final doc in existingChunks.docs) {
-          if (!usedChunkIds.contains(doc.id)) {
+          if (!retainedChunkIds.contains(doc.id)) {
             await doc.reference.delete();
           }
         }
