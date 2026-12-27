@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/services/catalog_service.dart';
 
@@ -123,8 +124,41 @@ class ProductImageView extends StatelessWidget {
     }
 
     if (trimmed.startsWith('fs_media://') || trimmed.startsWith('sc_media://')) {
-      final fast = fastPlaceholderUrl?.trim();
-      if (fast != null && fast.startsWith('assets/')) {
+      final candidateFast = fastPlaceholderUrl?.trim();
+      final fast = (candidateFast != null && candidateFast.startsWith('assets/'))
+          ? candidateFast
+          : AppAssets.fastDisplayAssetFor(trimmed);
+      final orig = upgradeToOriginal ? AppAssets.originalAssetFor(trimmed) : '';
+      if (upgradeToOriginal &&
+          orig.startsWith('assets/') &&
+          orig != trimmed) {
+        if (fast.startsWith('assets/') && fast != orig) {
+          return _ProgressiveLocalAsset(
+            fastUrl: fast,
+            fullUrl: orig,
+            width: width,
+            height: height,
+            fit: fit,
+            cacheWidth: cacheWidth,
+            cacheHeight: cacheHeight,
+            loadingBuilder: _localFrameBuilder,
+          );
+        }
+        return Image.asset(
+          orig,
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          gaplessPlayback: true,
+          isAntiAlias: true,
+          filterQuality: FilterQuality.high,
+          frameBuilder: _localFrameBuilder,
+          errorBuilder: (context, error, stackTrace) => _fallback(),
+        );
+      }
+      if (fast.startsWith('assets/')) {
         return Image.asset(
           fast,
           width: width,
@@ -155,6 +189,55 @@ class ProductImageView extends StatelessWidget {
     }
 
     if (trimmed.startsWith('data:image')) {
+      final candidateFast = fastPlaceholderUrl?.trim();
+      final fast = (candidateFast != null && candidateFast.startsWith('assets/'))
+          ? candidateFast
+          : AppAssets.fastDisplayAssetFor(trimmed);
+      if (!upgradeToOriginal && fast.startsWith('assets/')) {
+        return Image.asset(
+          fast,
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          gaplessPlayback: true,
+          isAntiAlias: true,
+          filterQuality: FilterQuality.high,
+          frameBuilder: _localFrameBuilder,
+          errorBuilder: (context, error, stackTrace) => _fallback(),
+        );
+      }
+      final orig = upgradeToOriginal ? AppAssets.originalAssetFor(trimmed) : '';
+      if (upgradeToOriginal &&
+          orig.startsWith('assets/') &&
+          orig != trimmed) {
+        if (fast.startsWith('assets/') && fast != orig) {
+          return _ProgressiveLocalAsset(
+            fastUrl: fast,
+            fullUrl: orig,
+            width: width,
+            height: height,
+            fit: fit,
+            cacheWidth: cacheWidth,
+            cacheHeight: cacheHeight,
+            loadingBuilder: _localFrameBuilder,
+          );
+        }
+        return Image.asset(
+          orig,
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          gaplessPlayback: true,
+          isAntiAlias: true,
+          filterQuality: FilterQuality.high,
+          frameBuilder: _localFrameBuilder,
+          errorBuilder: (context, error, stackTrace) => _fallback(),
+        );
+      }
       final bytes = _decodeDataUri(trimmed);
       if (bytes == null || bytes.isEmpty) {
         return _fallback();

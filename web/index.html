@@ -11,6 +11,132 @@
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="dns-prefetch" href="https://www.gstatic.com">
   <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+  <script>
+    (function () {
+      var BASE = 'https://firestore.googleapis.com/v1/projects/unti1-4dadd/databases/(default)/documents';
+      function decodeVal(v) {
+        if (!v || typeof v !== 'object') return v;
+        if ('stringValue' in v) return v.stringValue;
+        if ('booleanValue' in v) return v.booleanValue;
+        if ('integerValue' in v) return Number(v.integerValue);
+        if ('doubleValue' in v) return Number(v.doubleValue);
+        if ('nullValue' in v) return null;
+        if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeVal);
+        if ('mapValue' in v) {
+          var out = {};
+          var fields = v.mapValue.fields || {};
+          for (var k in fields) out[k] = decodeVal(fields[k]);
+          return out;
+        }
+        return null;
+      }
+      function decodeDoc(doc) {
+        if (!doc || !doc.fields) return null;
+        var out = {};
+        for (var k in doc.fields) out[k] = decodeVal(doc.fields[k]);
+        if (!out.id && doc.name) out.id = doc.name.split('/').pop();
+        return out;
+      }
+      function timedFetch(url, opts) {
+        var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 7500) : null;
+        var merged = Object.assign({ cache: 'no-store' }, opts || {});
+        if (ctrl) merged.signal = ctrl.signal;
+        return fetch(url, merged).finally(function () {
+          if (timer) clearTimeout(timer);
+        });
+      }
+      function fetchCol(path) {
+        return timedFetch(BASE + '/' + path)
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !Array.isArray(d.documents)) return null;
+            return JSON.stringify(d.documents.map(decodeDoc).filter(Boolean));
+          })
+          .catch(function () { return null; });
+      }
+      function fetchSiteContent() {
+        return timedFetch(BASE + '/site_content/global')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (doc) {
+            var decoded = decodeDoc(doc);
+            return decoded ? JSON.stringify(decoded) : null;
+          })
+          .catch(function () { return null; });
+      }
+      function queryCat(cid) {
+        return timedFetch(BASE + ':runQuery', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: 'products' }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: 'categoryId' },
+                  op: 'EQUAL',
+                  value: { stringValue: cid }
+                }
+              }
+            }
+          })
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (rows) {
+            if (!Array.isArray(rows)) return null;
+            var items = rows.map(function (row) { return decodeDoc(row.document); }).filter(Boolean);
+            return JSON.stringify(items);
+          })
+          .catch(function () { return null; });
+      }
+      function fetchProd(pid) {
+        return timedFetch(BASE + '/products/' + encodeURIComponent(pid))
+          .then(function (r) {
+            if (r.status === 404) return JSON.stringify({ found: false });
+            if (!r.ok) return null;
+            return r.json().then(function (doc) {
+              var decoded = decodeDoc(doc);
+              return decoded ? JSON.stringify({ found: true, data: decoded }) : null;
+            });
+          })
+          .catch(function () { return null; });
+      }
+      var catsP = fetchCol('categories?pageSize=50');
+      var subsP = fetchCol('subcategories?pageSize=100');
+      var siteP = fetchSiteContent();
+      var routeStr = (window.location.hash && window.location.hash.length > 1)
+        ? window.location.hash.slice(1)
+        : window.location.pathname;
+      var catMatch = routeStr.match(/^\/category\/([^/?#]+)/);
+      var prodMatch = routeStr.match(/^\/product\/([^/?#]+)/);
+      var initialCatId = catMatch ? decodeURIComponent(catMatch[1]) : null;
+      var initialCatP = initialCatId ? queryCat(initialCatId) : null;
+      var initialProdId = prodMatch ? decodeURIComponent(prodMatch[1]) : null;
+      var initialProdP = initialProdId ? fetchProd(initialProdId) : null;
+
+      window.__alsadeeqPreload = {
+        getCategoriesJson: function () { return catsP; },
+        getSubcategoriesJson: function () { return subsP; },
+        getSiteContentJson: function () { return siteP; },
+        fetchCategoryProductsJson: function (cid) {
+          if (initialCatP && cid === initialCatId) {
+            var p = initialCatP;
+            initialCatP = null;
+            return p;
+          }
+          return queryCat(cid);
+        },
+        fetchSingleProductJson: function (pid) {
+          if (initialProdP && pid === initialProdId) {
+            var p = initialProdP;
+            initialProdP = null;
+            return p;
+          }
+          return fetchProd(pid);
+        }
+      };
+    })();
+  </script>
   <link rel="preload" as="script" href="flutter_bootstrap.js">
   <link rel="preload" as="script" href="main.dart.js">
   <link rel="modulepreload" href="canvaskit/chromium/canvaskit.js">
@@ -31,30 +157,10 @@
 
   <title>الصديق الصيفي | رمز التميز في زمن التعدد</title>
   <style>
-    #app-splash {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      background: #f8fbf9;
-      color: #0b4f2d;
-      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
-      z-index: 9999;
-      transition: opacity 0.2s ease-out;
-    }
-    .splash-spinner {
-      width: 36px;
-      height: 36px;
-      border: 3px solid #d1e7da;
-      border-top-color: #15803d;
-      border-radius: 50%;
-      animation: alsadeeq-spin 0.8s linear infinite;
-    }
-    @keyframes alsadeeq-spin {
-      to { transform: rotate(360deg); }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #f8fbf9;
     }
   </style>
   <script>
@@ -68,23 +174,9 @@
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
     });
-    window.addEventListener('flutter-first-frame', function () {
-      var splash = document.getElementById('app-splash');
-      if (splash) {
-        splash.style.opacity = '0';
-        setTimeout(function () {
-          if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
-        }, 220);
-      }
-    });
   </script>
 </head>
 <body>
-  <div id="app-splash" dir="rtl" aria-label="جاري التحميل">
-    <div class="splash-spinner"></div>
-    <div style="font-weight:700;font-size:17px;">مصنع الصديق الصيفي</div>
-    <div style="font-size:13px;color:#475569;">جاري تحميل الكتالوج والصور...</div>
-  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

@@ -11,6 +11,7 @@ import '../models/product_model.dart';
 import '../models/site_content_model.dart';
 import '../models/subcategory_model.dart';
 import 'admin_session_bridge.dart';
+import 'firestore_fast_bootstrap.dart';
 import 'firestore_persistence_helper.dart';
 import 'image_upload_codec.dart';
 import 'site_content_service.dart';
@@ -51,11 +52,15 @@ class CatalogService extends ChangeNotifier {
   bool _allProductsServerVerified = false;
   final Set<String> _verifiedCategories = <String>{};
   final Set<String> _verifiedProducts = <String>{};
+  final Set<String> _restRequestedCategories = <String>{};
+  final Set<String> _restRequestedProducts = <String>{};
+  Future<void>? _webBootstrapFuture;
   List<CategoryModel> _cachedCloudCategories = const [];
   List<SubcategoryModel> _cachedCloudSubcategories = const [];
   List<ProductModel> _cachedCloudProducts = const [];
   final Set<String> _offlineFallbackScopes = <String>{};
   final Map<String, Timer> _offlineTimers = <String, Timer>{};
+  bool _disableCloudMediaFetching = false;
   Future<void> Function(List<ContentRevisionModel> revisions)?
       _debugBatchCommitOverride;
 
@@ -64,6 +69,19 @@ class CatalogService extends ChangeNotifier {
   void enableStrictCloudVerification() {
     _requireCloudSync = true;
   }
+
+  /// Disables Firestore `media_chunks` network fetches for the public
+  /// storefront so product/category images load strictly from local assets.
+  void disableCloudMediaFetching() {
+    _disableCloudMediaFetching = true;
+  }
+
+  @visibleForTesting
+  void debugSetDisableCloudMediaFetchingForTest(bool disabled) {
+    _disableCloudMediaFetching = disabled;
+  }
+
+  bool get isCloudMediaFetchingDisabled => _disableCloudMediaFetching;
 
   bool get requireCloudVerification => _requireCloudSync;
 
@@ -150,6 +168,9 @@ class CatalogService extends ChangeNotifier {
     _allProductsServerVerified = false;
     _verifiedCategories.clear();
     _verifiedProducts.clear();
+    _restRequestedCategories.clear();
+    _restRequestedProducts.clear();
+    _webBootstrapFuture = null;
     _offlineFallbackScopes.clear();
     for (final t in _offlineTimers.values) {
       t.cancel();
@@ -298,8 +319,113 @@ class CatalogService extends ChangeNotifier {
     _isInitialized = true;
     notifyListeners();
 
-    // 2. Initialize Cloud Firestore Real-time Sync
+    // 2. Apply preloaded live server REST snapshot if available, then live sync
+    unawaited(consumeWebBootstrapIfAny());
     _initFirestoreSync();
+  }
+
+  /// Applies live server-fetched categories/subcategories started in `index.html`
+  /// during Flutter boot so the storefront renders verified items immediately
+  /// without waiting for Firebase JS + WebChannel handshake.
+  Future<void> consumeWebBootstrapIfAny() {
+    if (!_requireCloudSync) return Future<void>.value();
+    final existing = _webBootstrapFuture;
+    if (existing != null) return existing;
+    final future = _consumeWebBootstrapImpl();
+    _webBootstrapFuture = future;
+    return future;
+  }
+
+  Future<void> _consumeWebBootstrapImpl() async {
+    try {
+      final results = await Future.wait([
+        takePreloadedCategories(),
+        takePreloadedSubcategories(),
+      ]);
+      final rawCats = results[0];
+      final rawSubs = results[1];
+      bool changed = false;
+
+      if (rawCats != null && !_categoriesServerVerified) {
+        _categoriesServerVerified = true;
+        _clearOfflineTimer('__categories__');
+        _categories = _sortCategories(
+          rawCats.map(CategoryModel.fromMap).toList(),
+        );
+        changed = true;
+      }
+      if (rawSubs != null && !_subcategoriesServerVerified) {
+        _subcategoriesServerVerified = true;
+        _subcategories = _sortSubcategories(
+          rawSubs.map(SubcategoryModel.fromMap).toList(),
+        );
+        changed = true;
+      }
+      if (changed) {
+        unawaited(_saveToStorage());
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  void _hydrateCategoryViaFastRest(String categoryId) {
+    if (!_requireCloudSync ||
+        _verifiedCategories.contains(categoryId) ||
+        _allProductsServerVerified ||
+        !_restRequestedCategories.add(categoryId)) {
+      return;
+    }
+    unawaited(() async {
+      try {
+        final rawList = await fetchCategoryProductsFast(categoryId);
+        if (rawList != null &&
+            !_verifiedCategories.contains(categoryId) &&
+            !_allProductsServerVerified) {
+          _verifiedCategories.add(categoryId);
+          _clearOfflineTimer('cat:$categoryId');
+          final serverProducts =
+              rawList.map(ProductModel.fromMap).toList();
+          _mergeScopedProducts(
+            serverProducts,
+            categoryId: categoryId,
+            persist: true,
+          );
+        }
+      } catch (_) {}
+    }());
+  }
+
+  void _hydrateSingleProductViaFastRest(String productId) {
+    if (!_requireCloudSync ||
+        _verifiedProducts.contains(productId) ||
+        _allProductsServerVerified ||
+        !_restRequestedProducts.add(productId)) {
+      return;
+    }
+    unawaited(() async {
+      try {
+        final res = await fetchSingleProductFast(productId);
+        if (res != null &&
+            !_verifiedProducts.contains(productId) &&
+            !_allProductsServerVerified) {
+          _verifiedProducts.add(productId);
+          _clearOfflineTimer('prod:$productId');
+          if (res.found && res.data != null) {
+            _mergeScopedProducts(
+              [ProductModel.fromMap(res.data!)],
+              productId: productId,
+              persist: true,
+            );
+          } else if (!res.found) {
+            _mergeScopedProducts(
+              const [],
+              removeProductId: productId,
+              persist: true,
+            );
+          }
+        }
+      } catch (_) {}
+    }());
   }
 
   List<CategoryModel> _sortCategories(List<CategoryModel> list) {
@@ -382,6 +508,17 @@ class CatalogService extends ChangeNotifier {
   /// Firestore `media_chunks` and is genuinely absent, avoiding infinite spinners.
   bool isMediaTokenMissing(String raw) {
     final trimmed = raw.trim();
+    if (!trimmed.startsWith(_chunkPrefix) &&
+        !trimmed.startsWith('sc_media://')) {
+      return false;
+    }
+    if (_disableCloudMediaFetching) {
+      final fast = AppAssets.fastDisplayAssetFor(trimmed);
+      final orig = AppAssets.originalAssetFor(trimmed);
+      if (!fast.startsWith('assets/') && !orig.startsWith('assets/')) {
+        return true;
+      }
+    }
     if (!trimmed.startsWith(_chunkPrefix)) return false;
     final chunkId = trimmed.substring(_chunkPrefix.length);
     if (_globalChunkCache.containsKey(chunkId)) return false;
@@ -444,6 +581,9 @@ class CatalogService extends ChangeNotifier {
   /// Attaches a scoped Firestore listener for one category's products so
   /// browsing a category never downloads unrelated categories' documents.
   Future<void> ensureCategoryProductsLoaded(String categoryId) async {
+    final scopeKey = 'cat:$categoryId';
+    _scheduleOfflineFallback(scopeKey);
+    _hydrateCategoryViaFastRest(categoryId);
     if (Firebase.apps.isEmpty) {
       _pendingCategoryStreams.add(categoryId);
       return;
@@ -453,18 +593,13 @@ class CatalogService extends ChangeNotifier {
     }
     _pendingCategoryStreams.remove(categoryId);
     _categoryProductStreams.add(categoryId);
-    final scopeKey = 'cat:$categoryId';
-    _scheduleOfflineFallback(scopeKey);
     try {
       FirebaseFirestore.instance
           .collection('products')
           .where('categoryId', isEqualTo: categoryId)
           .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (_requireCloudSync &&
-            snapshot.metadata.isFromCache &&
-            !_verifiedCategories.contains(categoryId) &&
-            !_allProductsServerVerified) {
+        if (_requireCloudSync && snapshot.metadata.isFromCache) {
           return;
         }
         if (!snapshot.metadata.isFromCache) {
@@ -498,6 +633,9 @@ class CatalogService extends ChangeNotifier {
   /// Attaches a single-document Firestore listener for one product so direct
   /// product links and details views never download the full catalog.
   Future<void> ensureSingleProductLoaded(String productId) async {
+    final scopeKey = 'prod:$productId';
+    _scheduleOfflineFallback(scopeKey);
+    _hydrateSingleProductViaFastRest(productId);
     if (Firebase.apps.isEmpty) {
       _pendingProductDocStreams.add(productId);
       return;
@@ -507,18 +645,13 @@ class CatalogService extends ChangeNotifier {
     }
     _pendingProductDocStreams.remove(productId);
     _productDocStreams.add(productId);
-    final scopeKey = 'prod:$productId';
-    _scheduleOfflineFallback(scopeKey);
     try {
       FirebaseFirestore.instance
           .collection('products')
           .doc(productId)
           .snapshots(includeMetadataChanges: true)
           .listen((doc) {
-        if (_requireCloudSync &&
-            doc.metadata.isFromCache &&
-            !_verifiedProducts.contains(productId) &&
-            !_allProductsServerVerified) {
+        if (_requireCloudSync && doc.metadata.isFromCache) {
           return;
         }
         if (!doc.metadata.isFromCache) {
@@ -563,9 +696,7 @@ class CatalogService extends ChangeNotifier {
           .collection('products')
           .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (_requireCloudSync &&
-            snapshot.metadata.isFromCache &&
-            !_allProductsServerVerified) {
+        if (_requireCloudSync && snapshot.metadata.isFromCache) {
           return;
         }
         if (!snapshot.metadata.isFromCache) {
@@ -612,6 +743,7 @@ class CatalogService extends ChangeNotifier {
     _requestedCategoryHydration = categoryId;
     if (Firebase.apps.isEmpty) return;
     await ensureCategoryProductsLoaded(categoryId);
+    if (_disableCloudMediaFetching) return;
     final matching = getProductsByCategory(categoryId);
     if (matching.isEmpty) return;
     await Future.wait(
@@ -629,6 +761,7 @@ class CatalogService extends ChangeNotifier {
   Future<void> ensureAllProductsHydrated() async {
     if (Firebase.apps.isEmpty) return;
     await ensureProductsLoaded();
+    if (_disableCloudMediaFetching) return;
     await _hydrateProductsAsync(_products);
   }
 
@@ -636,6 +769,7 @@ class CatalogService extends ChangeNotifier {
     _requestedProductHydrations.add(productId);
     if (Firebase.apps.isEmpty) return;
     await ensureSingleProductLoaded(productId);
+    if (_disableCloudMediaFetching) return;
     await _hydrateProductIfPresent(productId);
   }
 
@@ -643,7 +777,9 @@ class CatalogService extends ChangeNotifier {
     String productId,
     String rawToken,
   ) {
-    if (Firebase.apps.isEmpty || !rawToken.startsWith(_chunkPrefix)) {
+    if (_disableCloudMediaFetching ||
+        Firebase.apps.isEmpty ||
+        !rawToken.startsWith(_chunkPrefix)) {
       return Future.value();
     }
     final chunkId = rawToken.substring(_chunkPrefix.length);
@@ -664,6 +800,7 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<void> _fetchSingleChunkToken(String productId, String chunkId) async {
+    if (_disableCloudMediaFetching) return;
     try {
       final col = FirebaseFirestore.instance
           .collection('products')
@@ -732,6 +869,7 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<void> _hydrateSingleProduct(ProductModel p) {
+    if (_disableCloudMediaFetching) return Future.value();
     final existing = _inFlightProductHydrations[p.id];
     if (existing != null) return existing;
 
@@ -846,7 +984,7 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<void> _hydrateProductsAsync(List<ProductModel> rawList) async {
-    if (rawList.isEmpty) return;
+    if (_disableCloudMediaFetching || rawList.isEmpty) return;
     await Future.wait(rawList.map(_hydrateSingleProduct));
     _products = _sortProducts(_products.map(_hydrateProductSync).toList());
     await _saveToStorage();
@@ -1001,16 +1139,16 @@ class CatalogService extends ChangeNotifier {
   void _initFirestoreSync() {
     if (Firebase.apps.isEmpty) return;
     const catScope = '__categories__';
-    _scheduleOfflineFallback(catScope);
+    if (!_categoriesServerVerified) {
+      _scheduleOfflineFallback(catScope);
+    }
     try {
       // Realtime listener for Categories (read-only for storefront visitors)
       FirebaseFirestore.instance
           .collection('categories')
           .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (_requireCloudSync &&
-            snapshot.metadata.isFromCache &&
-            !_categoriesServerVerified) {
+        if (_requireCloudSync && snapshot.metadata.isFromCache) {
           return;
         }
         if (!snapshot.metadata.isFromCache) {
@@ -1041,9 +1179,7 @@ class CatalogService extends ChangeNotifier {
           .collection('subcategories')
           .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (_requireCloudSync &&
-            snapshot.metadata.isFromCache &&
-            !_subcategoriesServerVerified) {
+        if (_requireCloudSync && snapshot.metadata.isFromCache) {
           return;
         }
         if (!snapshot.metadata.isFromCache) {

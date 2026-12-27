@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:alsiddiq_factory/core/constants/app_assets.dart';
 import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/data/services/image_upload_codec.dart';
+import 'package:alsiddiq_factory/data/services/site_content_service.dart';
 import 'package:alsiddiq_factory/presentation/widgets/category_card.dart';
 import 'package:alsiddiq_factory/data/models/category_model.dart';
 import 'package:alsiddiq_factory/presentation/widgets/product_image_view.dart';
@@ -315,5 +316,103 @@ void main() {
     expect(retained.contains('p_newly_uploaded'), isTrue);
     expect(retained.contains('p_removed_old'), isFalse);
     expect(retained.contains('p_removed_old_p0'), isFalse);
+  });
+
+  test('All AppAssets mapped local thumbnails and originals exist on disk', () {
+    final source = File('lib/core/constants/app_assets.dart').readAsStringSync();
+    final assetRegex = RegExp(r"'(assets/(?:images|thumbs)/[^']+)'");
+    final paths = assetRegex.allMatches(source).map((m) => m.group(1)!).toSet();
+    expect(paths.length, greaterThanOrEqualTo(180));
+    for (final p in paths) {
+      expect(File(p).existsSync(), isTrue, reason: 'Missing bundled asset: $p');
+    }
+
+    // Inline data:image URIs matching exported categories/ACs resolve deterministically
+    final refCatBytes = File('assets/images/cat_refrigerators_imageUrl.webp')
+        .readAsBytesSync();
+    final refDataUri = 'data:image/webp;base64,${base64Encode(refCatBytes)}';
+    expect(
+      AppAssets.fastDisplayAssetFor(refDataUri),
+      'assets/thumbs/cat_refrigerators_imageUrl.webp',
+    );
+    expect(
+      AppAssets.originalAssetFor(refDataUri),
+      'assets/images/cat_refrigerators_imageUrl.webp',
+    );
+
+    // SiteContent promo banner sc_media token resolves locally without Firestore
+    const promoToken =
+        'sc_media://slot_homePromoBannerImage_5c979dbf_38957a00_3232350';
+    expect(
+      AppAssets.fastDisplayAssetFor(promoToken),
+      'assets/thumbs/slot_homePromoBannerImage_5c979dbf_38957a00_3232350.webp',
+    );
+    expect(
+      AppAssets.originalAssetFor(promoToken),
+      'assets/images/slot_homePromoBannerImage_5c979dbf_38957a00_3232350.png',
+    );
+  });
+
+  testWidgets(
+      'Storefront disables Firestore media chunk fetching and resolves inline/local assets without spinners',
+      (WidgetTester tester) async {
+    CatalogService.instance.debugSetDisableCloudMediaFetchingForTest(true);
+    addTearDown(
+      () => CatalogService.instance.debugSetDisableCloudMediaFetchingForTest(false),
+    );
+    SiteContentService.instance.disableCloudMediaFetching();
+    addTearDown(
+      () => SiteContentService.instance
+          .debugSetDisableCloudMediaFetchingForTest(false),
+    );
+    expect(CatalogService.instance.isCloudMediaFetchingDisabled, isTrue);
+    expect(SiteContentService.instance.isCloudMediaFetchingDisabled, isTrue);
+
+    // Bundled token is NOT missing; unrecoverable absent token immediately reports missing
+    expect(
+      CatalogService.instance
+          .isMediaTokenMissing('fs_media://p_31baf8d5_d80cf00_3233714'),
+      isFalse,
+    );
+    expect(
+      CatalogService.instance
+          .isMediaTokenMissing('fs_media://p_missing_absent_token_999'),
+      isTrue,
+    );
+
+    // Inline data:image URI for an air conditioner gallery item renders via Image.asset when fast thumb exists
+    final inlineBytes =
+        File('assets/images/d_6c5b8dce_b0fb858_98243.jpg').readAsBytesSync();
+    final inlineUri = 'data:image/jpeg;base64,${base64Encode(inlineBytes)}';
+    expect(
+      AppAssets.fastDisplayAssetFor(inlineUri),
+      'assets/thumbs/d_6c5b8dce_b0fb858_98243.webp',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductImageView(
+          imageUrl: inlineUri,
+          upgradeToOriginal: false,
+          fit: BoxFit.contain,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(Image), findsOneWidget);
+    final imgWidget = tester.widget<Image>(find.byType(Image));
+    expect(imgWidget.image, isA<AssetImage>());
+    expect(
+      (imgWidget.image as AssetImage).assetName,
+      'assets/thumbs/d_6c5b8dce_b0fb858_98243.webp',
+    );
+  });
+
+  test('web/index.html omits initial loading spinner overlay while preserving parallel preload', () {
+    final html = File('web/index.html').readAsStringSync();
+    expect(html.contains('app-splash'), isFalse);
+    expect(html.contains('splash-spinner'), isFalse);
+    expect(html.contains('جاري تحميل الكتالوج والصور'), isFalse);
+    expect(html.contains('window.__alsadeeqPreload'), isTrue);
   });
 }

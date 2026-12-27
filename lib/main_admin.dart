@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,10 +14,17 @@ import 'firebase_options.dart';
 import 'presentation/screens/admin/admin_dashboard_screen.dart';
 import 'presentation/screens/admin/admin_login_screen.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   CatalogService.instance.enableStrictCloudVerification();
+  runApp(const AlsiddiqAdminApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_bootstrapAdminAsync());
+  });
+}
+
+Future<void> _bootstrapAdminAsync() async {
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -26,11 +34,10 @@ void main() async {
     debugPrint('Firebase initialization notice: $e');
   }
   await Future.wait([
+    AdminAuthService.instance.init(),
     CatalogService.instance.init(),
     SiteContentService.instance.init(),
   ]);
-  await AdminAuthService.instance.init();
-  runApp(const AlsiddiqAdminApp());
 }
 
 class AlsiddiqAdminApp extends StatefulWidget {

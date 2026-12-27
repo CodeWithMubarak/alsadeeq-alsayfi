@@ -9,6 +9,7 @@ import '../../core/constants/app_strings.dart';
 import '../models/product_model.dart';
 import '../models/site_content_model.dart';
 import 'admin_session_bridge.dart';
+import 'firestore_fast_bootstrap.dart';
 import 'firestore_persistence_helper.dart';
 import 'image_upload_codec.dart';
 
@@ -687,14 +688,30 @@ class SiteContentService extends ChangeNotifier {
   final Map<String, String> _resolvedChunkCache = <String, String>{};
   List<ContentRevisionModel> _revisions = [];
   bool _initialized = false;
+  bool _disableCloudMediaFetching = false;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _contentSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _revisionsSub;
+  bool _cloudContentApplied = false;
+  Future<void>? _webBootstrapFuture;
   Future<void> Function(
     Map<String, dynamic> globalPayload,
     List<ContentRevisionModel> revisions,
   )? _debugBatchCommitOverride;
 
   bool get isInitialized => _initialized;
+  bool get isCloudMediaFetchingDisabled => _disableCloudMediaFetching;
+
+  /// Disables Firestore `site_content_media` network fetches on the public
+  /// storefront so all banners and site imagery resolve strictly from local assets.
+  void disableCloudMediaFetching() {
+    _disableCloudMediaFetching = true;
+  }
+
+  @visibleForTesting
+  void debugSetDisableCloudMediaFetchingForTest(bool disabled) {
+    _disableCloudMediaFetching = disabled;
+  }
+
   List<ContentRevisionModel> get revisions => List.unmodifiable(_revisions);
 
   static SiteTextFieldDef? fieldDefFor(String key) {
@@ -762,7 +779,71 @@ class SiteContentService extends ChangeNotifier {
 
     _initialized = true;
     notifyListeners();
+    unawaited(consumeWebBootstrapIfAny());
     _initFirestoreListeners();
+  }
+
+  /// Applies early preloaded `site_content/global` server JSON before Firebase JS
+  /// SDK initializes so banners, texts, and WhatsApp config update immediately.
+  Future<void> consumeWebBootstrapIfAny() {
+    final existing = _webBootstrapFuture;
+    if (existing != null) return existing;
+    final future = _consumeWebBootstrapImpl();
+    _webBootstrapFuture = future;
+    return future;
+  }
+
+  Future<void> _consumeWebBootstrapImpl() async {
+    try {
+      final data = await takePreloadedSiteContent();
+      if (data != null && !_cloudContentApplied) {
+        _applyGlobalDocumentData(data, hydrateMediaChunks: false);
+        unawaited(_saveToCache());
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  void _applyGlobalDocumentData(
+    Map<String, dynamic> data, {
+    bool hydrateMediaChunks = true,
+  }) {
+    final rawTexts = data['texts'];
+    if (rawTexts is Map) {
+      for (final def in textFields) {
+        final v = rawTexts[def.key];
+        _texts[def.key] = v is String ? v : def.defaultValue;
+      }
+    }
+
+    final rawMedia = data['media'];
+    if (rawMedia is Map) {
+      for (final slot in mediaSlots) {
+        final item = rawMedia[slot.key];
+        if (item is Map) {
+          final rawUrl = (item['url'] as String?) ?? slot.defaultUrl;
+          final alt = (item['alt'] as String?) ?? slot.defaultAlt;
+          final hasLocalAsset =
+              AppAssets.fastDisplayAssetFor(rawUrl).startsWith('assets/');
+          final resolved = rawUrl.startsWith(_mediaChunkPrefix)
+              ? (_resolvedChunkCache[
+                      rawUrl.substring(_mediaChunkPrefix.length)] ??
+                  (hasLocalAsset ? rawUrl : slot.defaultUrl))
+              : rawUrl;
+          _media[slot.key] = SiteMediaValue(url: resolved, alt: alt);
+          if (hydrateMediaChunks &&
+              !_disableCloudMediaFetching &&
+              rawUrl.startsWith(_mediaChunkPrefix) &&
+              !hasLocalAsset) {
+            _hydrateMediaChunk(
+              slot.key,
+              rawUrl.substring(_mediaChunkPrefix.length),
+              alt,
+            );
+          }
+        }
+      }
+    }
   }
 
   void seedDefaultsSync() {
@@ -795,39 +876,11 @@ class SiteContentService extends ChangeNotifier {
           .listen((doc) {
         final data = doc.data();
         if (data == null) return;
-
-        final rawTexts = data['texts'];
-        if (rawTexts is Map) {
-          for (final def in textFields) {
-            final v = rawTexts[def.key];
-            _texts[def.key] = v is String ? v : def.defaultValue;
-          }
-        }
-
-        final rawMedia = data['media'];
-        if (rawMedia is Map) {
-          for (final slot in mediaSlots) {
-            final item = rawMedia[slot.key];
-            if (item is Map) {
-              final rawUrl = (item['url'] as String?) ?? slot.defaultUrl;
-              final alt = (item['alt'] as String?) ?? slot.defaultAlt;
-              final resolved = rawUrl.startsWith(_mediaChunkPrefix)
-                  ? (_resolvedChunkCache[
-                          rawUrl.substring(_mediaChunkPrefix.length)] ??
-                      slot.defaultUrl)
-                  : rawUrl;
-              _media[slot.key] = SiteMediaValue(url: resolved, alt: alt);
-              if (rawUrl.startsWith(_mediaChunkPrefix)) {
-                _hydrateMediaChunk(
-                  slot.key,
-                  rawUrl.substring(_mediaChunkPrefix.length),
-                  alt,
-                );
-              }
-            }
-          }
-        }
-
+        _cloudContentApplied = true;
+        _applyGlobalDocumentData(
+          data,
+          hydrateMediaChunks: !_disableCloudMediaFetching,
+        );
         _saveToCache();
         notifyListeners();
       }, onError: (e) {
@@ -841,7 +894,7 @@ class SiteContentService extends ChangeNotifier {
   Future<String?> _fetchResolvedMediaChunk(String chunkId) async {
     final cached = _resolvedChunkCache[chunkId];
     if (cached != null && cached.isNotEmpty) return cached;
-    if (Firebase.apps.isEmpty) return null;
+    if (_disableCloudMediaFetching || Firebase.apps.isEmpty) return null;
 
     final col = FirebaseFirestore.instance.collection('site_content_media');
     final snap = await getDocCacheFirst(col.doc(chunkId));
@@ -886,7 +939,7 @@ class SiteContentService extends ChangeNotifier {
     String chunkId,
     String alt,
   ) async {
-    if (Firebase.apps.isEmpty) return;
+    if (_disableCloudMediaFetching || Firebase.apps.isEmpty) return;
     try {
       final data = await _fetchResolvedMediaChunk(chunkId);
       if (data != null && data.isNotEmpty) {

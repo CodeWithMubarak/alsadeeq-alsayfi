@@ -15,9 +15,13 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   CatalogService.instance.enableStrictCloudVerification();
+  CatalogService.instance.disableCloudMediaFetching();
+  SiteContentService.instance.disableCloudMediaFetching();
   SiteContentService.instance.seedDefaultsSync();
   runApp(const AlsiddiqFactoryApp());
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(CatalogService.instance.consumeWebBootstrapIfAny());
+    unawaited(SiteContentService.instance.consumeWebBootstrapIfAny());
     unawaited(_bootstrapCloudAsync());
   });
 }

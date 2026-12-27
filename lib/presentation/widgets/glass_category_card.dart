@@ -80,6 +80,8 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
         : 720;
     return ProductImageView(
       imageUrl: AppAssets.previewAssetFor(url),
+      fastPlaceholderUrl: AppAssets.fastDisplayAssetFor(url),
+      upgradeToOriginal: false,
       height: height,
       width: width,
       fit: fit,

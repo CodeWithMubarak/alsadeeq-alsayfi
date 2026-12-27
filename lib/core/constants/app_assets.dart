@@ -162,6 +162,8 @@ class AppAssets {
     'fs_media://p_e074ff4_6973a600_3498346': 'assets/thumbs/p_e074ff4_6973a600_3498346.webp',
     'fs_media://p_eb44eb0_21a49200_4288142': 'assets/thumbs/p_eb44eb0_21a49200_4288142.webp',
     'fs_media://p_eef6720_2b26d000_5386346': 'assets/thumbs/p_eef6720_2b26d000_5386346.webp',
+    // Fast WebP preview for SiteContent promo banner (`sc_media://`)
+    'sc_media://slot_homePromoBannerImage_5c979dbf_38957a00_3232350': 'assets/thumbs/slot_homePromoBannerImage_5c979dbf_38957a00_3232350.webp',
     // Fast local WebP fallback for all seed Unsplash URLs before Firestore syncs
     'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=800&q=80': 'assets/thumbs/p_4ab13bb0_267c800_4246538.webp',
     'https://images.unsplash.com/photo-1585338107529-13afc5f02586?auto=format&fit=crop&w=800&q=80': 'assets/thumbs/p_62117fa3_41b9ea00_4476978.webp',
@@ -226,13 +228,104 @@ class AppAssets {
     'fs_media://p_7f852f10_4c1aa000_3889034': 'assets/images/p_7f852f10_4c1aa000_3889034.png',
     'fs_media://p_8d76bb7_3a8bc300_4814258': 'assets/images/p_8d76bb7_3a8bc300_4814258.png',
     'fs_media://p_b571689_70104200_5958838': 'assets/images/p_b571689_70104200_5958838.png',
+    // Full-resolution SiteContent media (`sc_media://`)
+    'sc_media://slot_homePromoBannerImage_5c979dbf_38957a00_3232350': 'assets/images/slot_homePromoBannerImage_5c979dbf_38957a00_3232350.png',
   };
+
+  // Fast WebP previews for inline `data:image` URIs stored inside category/product docs
+  static const Map<String, String> _dataUriFastMap = {
+    'data_6f1c1c47_116e5378_177767': 'assets/thumbs/cat_cat_1798021839008_imageUrl.webp',
+    'data_7bde58d4_f368e38_103359': 'assets/thumbs/cat_electrical_industries_imageUrl.webp',
+    'data_4d2b8c2a_6f397f58_175475': 'assets/thumbs/cat_refrigerators_imageUrl.webp',
+    'data_6c5b8dce_b0fb858_98243': 'assets/thumbs/d_6c5b8dce_b0fb858_98243.webp',
+    'data_66e9b38f_54636d78_97527': 'assets/thumbs/d_66e9b38f_54636d78_97527.webp',
+    'data_470122a6_11519080_108183': 'assets/thumbs/d_470122a6_11519080_108183.webp',
+    'data_12b18966_77f597a0_98251': 'assets/thumbs/d_12b18966_77f597a0_98251.webp',
+    'data_4814aa7_6745d8a0_125995': 'assets/thumbs/d_4814aa7_6745d8a0_125995.webp',
+    'data_6a5e0eb5_765b6bb8_118543': 'assets/thumbs/d_6a5e0eb5_765b6bb8_118543.webp',
+    'data_2e8569a6_4581e178_95271': 'assets/thumbs/d_2e8569a6_4581e178_95271.webp',
+    'data_1421dfd7_56f9c918_88043': 'assets/thumbs/d_1421dfd7_56f9c918_88043.webp',
+    'data_37b11f4b_4b07cb78_97639': 'assets/thumbs/d_37b11f4b_4b07cb78_97639.webp',
+    'data_26b56328_70bfec98_86635': 'assets/thumbs/d_26b56328_70bfec98_86635.webp',
+    'data_504fa86d_56c98b8_90927': 'assets/thumbs/d_504fa86d_56c98b8_90927.webp',
+    'data_3e13981_1946d58_85667': 'assets/thumbs/d_3e13981_1946d58_85667.webp',
+    'data_492ae471_7a6dc258_110643': 'assets/thumbs/d_492ae471_7a6dc258_110643.webp',
+    'data_5d321aa0_201571b8_108959': 'assets/thumbs/d_5d321aa0_201571b8_108959.webp',
+    'data_5e55c045_34654600_110535': 'assets/thumbs/d_5e55c045_34654600_110535.webp',
+    'data_17b210f7_52784bd8_105027': 'assets/thumbs/d_17b210f7_52784bd8_105027.webp',
+    'data_548c7ccd_92d7a60_89027': 'assets/thumbs/d_548c7ccd_92d7a60_89027.webp',
+    'data_3a3e194d_8b1bf98_123019': 'assets/thumbs/d_3a3e194d_8b1bf98_123019.webp',
+    'data_44e8800c_d6a0ab8_115183': 'assets/thumbs/d_44e8800c_d6a0ab8_115183.webp',
+    'data_32e2e6c0_21754d38_103967': 'assets/thumbs/d_32e2e6c0_21754d38_103967.webp',
+  };
+
+  // Untouched originals exported from inline `data:image` URIs to `assets/images/`
+  static const Map<String, String> _dataUriOrigMap = {
+    'data_6f1c1c47_116e5378_177767': 'assets/images/cat_cat_1798021839008_imageUrl.webp',
+    'data_7bde58d4_f368e38_103359': 'assets/images/cat_electrical_industries_imageUrl.webp',
+    'data_4d2b8c2a_6f397f58_175475': 'assets/images/cat_refrigerators_imageUrl.webp',
+    'data_6c5b8dce_b0fb858_98243': 'assets/images/d_6c5b8dce_b0fb858_98243.jpg',
+    'data_66e9b38f_54636d78_97527': 'assets/images/d_66e9b38f_54636d78_97527.jpg',
+    'data_470122a6_11519080_108183': 'assets/images/d_470122a6_11519080_108183.jpg',
+    'data_12b18966_77f597a0_98251': 'assets/images/d_12b18966_77f597a0_98251.jpg',
+    'data_4814aa7_6745d8a0_125995': 'assets/images/d_4814aa7_6745d8a0_125995.jpg',
+    'data_6a5e0eb5_765b6bb8_118543': 'assets/images/d_6a5e0eb5_765b6bb8_118543.jpg',
+    'data_2e8569a6_4581e178_95271': 'assets/images/d_2e8569a6_4581e178_95271.jpg',
+    'data_1421dfd7_56f9c918_88043': 'assets/images/d_1421dfd7_56f9c918_88043.jpg',
+    'data_37b11f4b_4b07cb78_97639': 'assets/images/d_37b11f4b_4b07cb78_97639.jpg',
+    'data_26b56328_70bfec98_86635': 'assets/images/d_26b56328_70bfec98_86635.jpg',
+    'data_504fa86d_56c98b8_90927': 'assets/images/d_504fa86d_56c98b8_90927.jpg',
+    'data_3e13981_1946d58_85667': 'assets/images/d_3e13981_1946d58_85667.jpg',
+    'data_492ae471_7a6dc258_110643': 'assets/images/d_492ae471_7a6dc258_110643.jpg',
+    'data_5d321aa0_201571b8_108959': 'assets/images/d_5d321aa0_201571b8_108959.jpg',
+    'data_5e55c045_34654600_110535': 'assets/images/d_5e55c045_34654600_110535.jpg',
+    'data_17b210f7_52784bd8_105027': 'assets/images/d_17b210f7_52784bd8_105027.jpg',
+    'data_548c7ccd_92d7a60_89027': 'assets/images/d_548c7ccd_92d7a60_89027.jpg',
+    'data_3a3e194d_8b1bf98_123019': 'assets/images/d_3a3e194d_8b1bf98_123019.jpg',
+    'data_44e8800c_d6a0ab8_115183': 'assets/images/d_44e8800c_d6a0ab8_115183.jpg',
+    'data_32e2e6c0_21754d38_103967': 'assets/images/d_32e2e6c0_21754d38_103967.jpg',
+  };
+
+  static final Map<String, String> _memoDataUriKeys = <String, String>{};
+
+  static int _mul31(int a, int b) {
+    final x = a & 0x7fffffff;
+    final lo = (x & 0xffff) * b;
+    final hi = ((x >> 16) * b) & 0x7fff;
+    return (lo + (hi << 16)) & 0x7fffffff;
+  }
+
+  /// Computes a JS-safe deterministic key for inline `data:image` URIs so local
+  /// bundled assets match Firestore inline image fields in O(1) after first check.
+  static String stableDataUriKey(String value) {
+    final cached = _memoDataUriKeys[value];
+    if (cached != null) return cached;
+    int h1 = 0x811c9dc5;
+    int h2 = 0x9e3779b9;
+    for (int i = 0; i < value.length; i++) {
+      final code = value.codeUnitAt(i);
+      h1 = _mul31(h1 ^ code, 0x01000193);
+      h2 = _mul31(h2 ^ ((code + i) & 0x7fffffff), 0x01000193 ^ 0x45d9f3b);
+    }
+    final key =
+        'data_${h1.toRadixString(16)}_${h2.toRadixString(16)}_${value.length}';
+    _memoDataUriKeys[value] = key;
+    return key;
+  }
 
   /// Returns a lightweight WebP preview asset for Home/card thumbnails while
   /// keeping original full-resolution assets untouched for product & zoom views.
   static String previewAssetFor(String url) {
     final trimmed = url.trim();
-    return _previewThumbMap[trimmed] ?? trimmed;
+    final direct = _previewThumbMap[trimmed];
+    if (direct != null) return direct;
+    if (trimmed.startsWith('data:image')) {
+      return _dataUriFastMap[stableDataUriKey(trimmed)] ?? trimmed;
+    }
+    if (trimmed.startsWith('fs_media://') || trimmed.startsWith('sc_media://')) {
+      return _fastDisplayMap[trimmed] ?? trimmed;
+    }
+    return trimmed;
   }
 
   /// Returns the sharp WebP display asset (up to 900px) for fast initial
@@ -240,13 +333,23 @@ class AppAssets {
   /// original resolution upgrades inside Zoom.
   static String fastDisplayAssetFor(String url) {
     final trimmed = url.trim();
-    return _previewThumbMap[trimmed] ?? _fastDisplayMap[trimmed] ?? trimmed;
+    final direct = _previewThumbMap[trimmed] ?? _fastDisplayMap[trimmed];
+    if (direct != null) return direct;
+    if (trimmed.startsWith('data:image')) {
+      return _dataUriFastMap[stableDataUriKey(trimmed)] ?? trimmed;
+    }
+    return trimmed;
   }
 
   /// Returns the bundled untouched full-resolution asset in `assets/images/`
   /// when archived locally so Zoom displays native resolution cleanly.
   static String originalAssetFor(String url) {
     final trimmed = url.trim();
-    return _originalAssetMap[trimmed] ?? trimmed;
+    final direct = _originalAssetMap[trimmed];
+    if (direct != null) return direct;
+    if (trimmed.startsWith('data:image')) {
+      return _dataUriOrigMap[stableDataUriKey(trimmed)] ?? trimmed;
+    }
+    return trimmed;
   }
 }

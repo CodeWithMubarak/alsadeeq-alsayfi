@@ -46,6 +46,8 @@ class _CategoryCardState extends State<CategoryCard> {
   Widget _buildImage(String url) {
     return ProductImageView(
       imageUrl: AppAssets.previewAssetFor(url),
+      fastPlaceholderUrl: AppAssets.fastDisplayAssetFor(url),
+      upgradeToOriginal: false,
       fit: BoxFit.contain,
       cacheHeight: 800,
       placeholder: _buildPlaceholder(),
