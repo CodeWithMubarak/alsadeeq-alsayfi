@@ -16,7 +16,7 @@ class WhatsAppInquiryHelper {
   static const String subjectStrawPrice = 'سعر القش';
   static const String subjectFacadeTypes = 'أنواع الواجهات';
   static const String subjectFiberglassPrice = 'سعر الفيبر جلاس';
-  static const String subjectElectricalWiring = 'ربط كهرباء المكيف';
+  static const String subjectElectricalWiring = 'ربط الكهرباء';
 
   /// Default ordered inquiry topics for the 11 gallery images in all small
   /// air conditioner sections (`categoryId == 'air_conditioners'`).
@@ -26,11 +26,11 @@ class WhatsAppInquiryHelper {
     3: subjectPriceAndAvailability,
     4: subjectPriceAndAvailability,
     5: subjectPriceAndAvailability,
-    6: subjectFacadeTypes,
-    7: subjectFiberglassPrice,
-    8: subjectStrawPrice,
+    6: subjectPriceAndAvailability,
+    7: subjectStrawTypes,
+    8: subjectFacadeTypes,
     9: subjectElectricalWiring,
-    10: subjectPriceAndAvailability,
+    10: subjectFiberglassPrice,
     11: subjectPriceAndAvailability,
   };
 

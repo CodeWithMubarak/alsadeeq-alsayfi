@@ -31,11 +31,11 @@ void main() {
       3: 'السعر والتوفر',
       4: 'السعر والتوفر',
       5: 'السعر والتوفر',
-      6: 'أنواع الواجهات',
-      7: 'سعر الفيبر جلاس',
-      8: 'سعر القش',
-      9: 'ربط كهرباء المكيف',
-      10: 'السعر والتوفر',
+      6: 'السعر والتوفر',
+      7: 'أنواع القش',
+      8: 'أنواع الواجهات',
+      9: 'ربط الكهرباء',
+      10: 'سعر الفيبر جلاس',
       11: 'السعر والتوفر',
     };
 
@@ -146,15 +146,15 @@ void main() {
       imageIndex: 6,
     );
     expect(subMsg, contains('• المنتج: مكيف ربع جدار مسلح مطور.'));
-    expect(subMsg, contains('• موضوع الاستفسار: سعر الفيبر جلاس.'));
+    expect(subMsg, contains('• موضوع الاستفسار: أنواع القش.'));
 
-    // Default image 10 topic before override is «السعر والتوفر»
+    // Default image 10 topic before override is «سعر الفيبر جلاس»
     final defaultMsg10 = WhatsAppInquiryHelper.buildInquiryMessage(
       product: musallah,
       imageUrl: musallah.galleryImages[9],
       imageIndex: 9,
     );
-    expect(defaultMsg10, contains('• موضوع الاستفسار: السعر والتوفر.'));
+    expect(defaultMsg10, contains('• موضوع الاستفسار: سعر الفيبر جلاس.'));
 
     // Admin updates image 10 topic without rebuilding code
     await SiteContentService.instance.updateText(
