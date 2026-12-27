@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsiddiq_factory/data/mock_data/factory_data.dart';
+import 'package:alsiddiq_factory/data/models/product_model.dart';
 import 'package:alsiddiq_factory/data/models/subcategory_model.dart';
 import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/data/services/site_content_service.dart';
@@ -61,7 +62,7 @@ void main() {
 
         final decoded = Uri.decodeComponent(uri.split('?text=')[1]);
         final expectedDirectUrl =
-            'https://alsadeeq-alsayfi.pages.dev/assets/$imageUrl';
+            'https://alsadeeq-alsayfi.pages.dev/#/product/${product.id}?photo=$imageNum';
         expect(
           decoded,
           equals([
@@ -74,6 +75,59 @@ void main() {
           ].join('\n')),
         );
       }
+    }
+
+    // Custom neck/duct products («الرقاب») stay fixed on «السعر والتوفر» for all photos
+    const necksProduct = ProductModel(
+      id: 'prod_1798270216917',
+      categoryId: 'air_conditioners',
+      name: 'تفصيل الرقاب و الدكتات بالمقاسات الخاصة',
+      code: 'ASD-DUCT',
+      shortDescription: '',
+      detailedDescription: '',
+      imageUrl: 'assets/images/ac_side.png',
+      galleryImages: [
+        'assets/images/ac_side.png',
+        'assets/images/ac_side.png',
+        'assets/images/ac_side.png',
+        'assets/images/ac_side.png',
+        'assets/images/ac_side.png',
+        'assets/images/ac_side.png',
+        'assets/images/ac_side.png',
+      ],
+      specifications: {},
+    );
+    for (int i = 0; i < necksProduct.galleryImages.length; i++) {
+      final msg = WhatsAppInquiryHelper.buildInquiryMessage(
+        product: necksProduct,
+        imageUrl: necksProduct.galleryImages[i],
+        imageIndex: i,
+      );
+      expect(msg, contains('• موضوع الاستفسار: السعر والتوفر.'));
+      expect(
+        msg,
+        contains(
+          '• الصورة المرجعية: https://alsadeeq-alsayfi.pages.dev/#/product/prod_1798270216917?photo=${i + 1}',
+        ),
+      );
+    }
+
+    // Large AC («مكيف مساحات كبيرة») uses bulleted template with «السعر والتوفر» for all 12 photos
+    final largeAc = FactoryData.getProductById('lac_jumbo_50')!;
+    expect(largeAc.galleryImages.length, 12);
+    for (int i = 0; i < largeAc.galleryImages.length; i++) {
+      final msg = WhatsAppInquiryHelper.buildInquiryMessage(
+        product: largeAc,
+        imageUrl: largeAc.galleryImages[i],
+        imageIndex: i,
+      );
+      expect(msg, contains('• موضوع الاستفسار: السعر والتوفر.'));
+      expect(
+        msg,
+        contains(
+          '• الصورة المرجعية: https://alsadeeq-alsayfi.pages.dev/#/product/lac_jumbo_50?photo=${i + 1}',
+        ),
+      );
     }
   });
 
@@ -117,7 +171,7 @@ void main() {
       contains('• موضوع الاستفسار: تكلفة التركيب والتمديد الكهربائي.'),
     );
 
-    // Inline uploaded image falls back cleanly to a permanent photo anchor URL
+    // Every product photo resolves to an in-site link opening inside the app
     final uploadedUri = WhatsAppInquiryHelper.resolveDirectImageUrl(
       'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
       productId: musallah.id,
@@ -125,7 +179,7 @@ void main() {
     );
     expect(
       uploadedUri,
-      'https://alsadeeq-alsayfi.pages.dev/product/ac_thulth_musallah?photo=7',
+      'https://alsadeeq-alsayfi.pages.dev/#/product/ac_thulth_musallah?photo=7',
     );
   });
 
@@ -190,7 +244,7 @@ void main() {
     final renderedViews =
         tester.widgetList<ProductImageView>(find.byType(ProductImageView)).toList();
     expect(
-      renderedViews.any((v) => v.imageUrl.contains('ac_thulth_clay_v2_07.png')),
+      renderedViews.any((v) => v.imageUrl.contains('ac_cat_9393d3acc4.png')),
       isTrue,
     );
     for (final v in renderedViews) {

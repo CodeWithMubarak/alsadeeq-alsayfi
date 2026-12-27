@@ -35,6 +35,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   final Set<int> _activatedPhotoIndices = <int>{0, 1};
   final Set<String> _precachedAssets = <String>{};
   bool _didScrollToInitialPhoto = false;
+  bool _didAutoOpenInitialViewer = false;
   bool _activationScheduled = false;
   String _lastActivatedSignature = '';
 
@@ -167,20 +168,35 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     });
   }
 
-  void _scheduleInitialPhotoScroll() {
+  void _scheduleInitialPhotoScroll({
+    ProductModel? product,
+    List<String> images = const [],
+  }) {
     final targetPhoto = widget.initialPhotoNumber;
-    if (targetPhoto == null || targetPhoto < 1 || _didScrollToInitialPhoto) {
-      return;
-    }
+    if (targetPhoto == null || targetPhoto < 1) return;
+    if (_didScrollToInitialPhoto && _didAutoOpenInitialViewer) return;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final ctx = _photoKeys[targetPhoto]?.currentContext;
-      if (ctx != null) {
+      if (!_didScrollToInitialPhoto && ctx != null) {
         _didScrollToInitialPhoto = true;
         Scrollable.ensureVisible(
           ctx,
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeOutCubic,
+        );
+      }
+      if (!_didAutoOpenInitialViewer &&
+          product != null &&
+          images.isNotEmpty &&
+          targetPhoto <= images.length) {
+        _didAutoOpenInitialViewer = true;
+        openStudioImageViewer(
+          context,
+          images: images,
+          initialIndex: targetPhoto - 1,
+          productId: product.id,
         );
       }
     });
@@ -191,7 +207,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _scheduleInitialPhotoScroll();
     return ListenableBuilder(
       listenable: Listenable.merge([
         CatalogService.instance,
@@ -249,6 +264,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             (catalog.requireCloudVerification
                 ? null
                 : FactoryData.getCategoryById(product.categoryId));
+
+        final images = _collectProductImages(product);
+        _scheduleInitialPhotoScroll(product: product, images: images);
 
         return _buildVerticalGalleryBody(
           context,
@@ -388,7 +406,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                             AppAssets.fastDisplayAssetFor(
                                           images[i],
                                         ),
-                                        upgradeToOriginal: false,
+                                        upgradeToOriginal:
+                                            widget.initialPhotoNumber == i + 1,
                                         width: double.infinity,
                                         fit: BoxFit.fitWidth,
                                       )

@@ -53,10 +53,24 @@ class WhatsAppInquiryHelper {
     return product.name.trim();
   }
 
+  /// Returns true for small AC models (quarter/third/fifth wall & clay)
+  /// whose gallery images use the ordered 1..11 inquiry template, excluding
+  /// custom neck/duct fabrication products («الرقاب») which stay price-only.
+  static bool isAirConditionerInquiryProduct(ProductModel product) {
+    if (product.categoryId != 'air_conditioners') return false;
+    final cleanName = product.name.trim();
+    if (product.id == 'prod_1798270216917' ||
+        cleanName.contains('رقاب') ||
+        cleanName.contains('دكت')) {
+      return false;
+    }
+    return true;
+  }
+
   /// Resolves the inquiry subject for [imageUrl] at 0-based [imageIndex].
-  /// For small air conditioners (`categoryId == 'air_conditioners'`), reads the
-  /// Admin-configurable topic from [SiteContentService] (`waAcTopic1..11`)
-  /// with exact ordered defaults for images 1..11.
+  /// For small air conditioner models, reads the Admin-configurable topic
+  /// from [SiteContentService] (`waAcTopic1..11`) with exact ordered defaults;
+  /// neck/duct fabrication («الرقاب») always uses «السعر والتوفر».
   static String resolveInquirySubject({
     required ProductModel product,
     required String imageUrl,
@@ -65,6 +79,9 @@ class WhatsAppInquiryHelper {
   }) {
     final imageNumber = imageIndex + 1;
     if (product.categoryId == 'air_conditioners') {
+      if (!isAirConditionerInquiryProduct(product)) {
+        return subjectPriceAndAvailability;
+      }
       final fieldKey = topicFieldKeyForSmallAcImage(imageNumber);
       final defaultTopic =
           defaultSmallAcImageTopics[imageNumber] ?? subjectPriceAndAvailability;
@@ -76,9 +93,13 @@ class WhatsAppInquiryHelper {
       return defaultTopic;
     }
 
+    if (product.categoryId == 'large_air_conditioners') {
+      return subjectPriceAndAvailability;
+    }
+
     final clean = imageUrl.trim().toLowerCase();
     if (clean.contains('facade') ||
-        clean.contains('wajh') ||
+        cleanNameContains(clean, 'wajh') ||
         clean.contains('واجهة') ||
         clean.contains('واجهات')) {
       return subjectFacadeTypes;
@@ -86,28 +107,20 @@ class WhatsAppInquiryHelper {
     return subjectPriceAndAvailability;
   }
 
-  /// Resolves a permanent, unauthenticated direct HTTPS URL for [imageUrl].
-  /// Bundled assets serve full native resolution at `/assets/assets/...`.
+  static bool cleanNameContains(String value, String needle) =>
+      value.contains(needle);
+
+  /// Resolves an in-site direct product photo URL (`/#/product/<id>?photo=<N>`)
+  /// so clicking the WhatsApp link always opens the referenced photo cleanly
+  /// inside the website UI itself.
   static String resolveDirectImageUrl(
     String imageUrl, {
     required String productId,
     int imageIndex = 0,
     String origin = publicStorefrontOrigin,
   }) {
-    final trimmed = imageUrl.trim();
     final photoNumber = imageIndex + 1;
-    if (trimmed.isEmpty) {
-      return '$origin/product/$productId?photo=$photoNumber';
-    }
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
-    }
-    if (trimmed.startsWith('assets/')) {
-      return '$origin/assets/$trimmed';
-    }
-    // Uploaded inline data:image cannot be embedded in wa.me query text;
-    // link directly to this specific product photo anchor.
-    return '$origin/product/$productId?photo=$photoNumber';
+    return '$origin/#/product/$productId?photo=$photoNumber';
   }
 
   static String normalizePhoneForWaMe(String rawPhone) {
@@ -144,7 +157,8 @@ class WhatsAppInquiryHelper {
       origin: origin,
     );
 
-    if (product.categoryId == 'air_conditioners') {
+    if (product.categoryId == 'air_conditioners' ||
+        product.categoryId == 'large_air_conditioners') {
       return [
         'السلام عليكم ورحمة الله وبركاته،',
         'أرغب في الاستفسار عن المنتج التالي:',
