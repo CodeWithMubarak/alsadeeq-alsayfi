@@ -13,8 +13,10 @@ class WhatsAppInquiryHelper {
 
   static const String subjectPriceAndAvailability = 'السعر والتوفر';
   static const String subjectStrawTypes = 'أنواع القش';
+  static const String subjectStrawPrice = 'سعر القش';
   static const String subjectFacadeTypes = 'أنواع الواجهات';
   static const String subjectFiberglassPrice = 'سعر الفيبر جلاس';
+  static const String subjectElectricalWiring = 'ربط كهرباء المكيف';
 
   /// Default ordered inquiry topics for the 11 gallery images in all small
   /// air conditioner sections (`categoryId == 'air_conditioners'`).
@@ -24,11 +26,11 @@ class WhatsAppInquiryHelper {
     3: subjectPriceAndAvailability,
     4: subjectPriceAndAvailability,
     5: subjectPriceAndAvailability,
-    6: subjectPriceAndAvailability,
-    7: subjectStrawTypes,
-    8: subjectFacadeTypes,
-    9: subjectPriceAndAvailability,
-    10: subjectFiberglassPrice,
+    6: subjectFacadeTypes,
+    7: subjectFiberglassPrice,
+    8: subjectStrawPrice,
+    9: subjectElectricalWiring,
+    10: subjectPriceAndAvailability,
     11: subjectPriceAndAvailability,
   };
 
@@ -141,6 +143,17 @@ class WhatsAppInquiryHelper {
       imageIndex: imageIndex,
       origin: origin,
     );
+
+    if (product.categoryId == 'air_conditioners') {
+      return [
+        'السلام عليكم ورحمة الله وبركاته،',
+        'أرغب في الاستفسار عن المنتج التالي:',
+        '',
+        '• المنتج: $productTitle.',
+        '• موضوع الاستفسار: $subject.',
+        '• الصورة المرجعية: $directUrl',
+      ].join('\n');
+    }
 
     return [
       'السلام عليكم ورحمة الله وبركاته:',

@@ -30,11 +30,11 @@ void main() {
       3: 'السعر والتوفر',
       4: 'السعر والتوفر',
       5: 'السعر والتوفر',
-      6: 'السعر والتوفر',
-      7: 'أنواع القش',
-      8: 'أنواع الواجهات',
-      9: 'السعر والتوفر',
-      10: 'سعر الفيبر جلاس',
+      6: 'أنواع الواجهات',
+      7: 'سعر الفيبر جلاس',
+      8: 'سعر القش',
+      9: 'ربط كهرباء المكيف',
+      10: 'السعر والتوفر',
       11: 'السعر والتوفر',
     };
 
@@ -65,15 +65,12 @@ void main() {
         expect(
           decoded,
           equals([
-            'السلام عليكم ورحمة الله وبركاته:',
-            '',
+            'السلام عليكم ورحمة الله وبركاته،',
             'أرغب في الاستفسار عن المنتج التالي:',
             '',
-            'المنتج: $expectedTitle',
-            '',
-            'موضوع الاستفسار: ${expectedTopics[imageNum]}',
-            '',
-            'الصورة المرجعية: $expectedDirectUrl',
+            '• المنتج: $expectedTitle.',
+            '• موضوع الاستفسار: ${expectedTopics[imageNum]}.',
+            '• الصورة المرجعية: $expectedDirectUrl',
           ].join('\n')),
         );
       }
@@ -94,16 +91,16 @@ void main() {
       imageUrl: musallah.galleryImages[6],
       imageIndex: 6,
     );
-    expect(subMsg, contains('المنتج: مكيف ربع جدار مسلح مطور'));
-    expect(subMsg, contains('موضوع الاستفسار: أنواع القش'));
+    expect(subMsg, contains('• المنتج: مكيف ربع جدار مسلح مطور.'));
+    expect(subMsg, contains('• موضوع الاستفسار: سعر الفيبر جلاس.'));
 
-    // Default image 10 topic before override is «سعر الفيبر جلاس»
+    // Default image 10 topic before override is «السعر والتوفر»
     final defaultMsg10 = WhatsAppInquiryHelper.buildInquiryMessage(
       product: musallah,
       imageUrl: musallah.galleryImages[9],
       imageIndex: 9,
     );
-    expect(defaultMsg10, contains('موضوع الاستفسار: سعر الفيبر جلاس'));
+    expect(defaultMsg10, contains('• موضوع الاستفسار: السعر والتوفر.'));
 
     // Admin updates image 10 topic without rebuilding code
     await SiteContentService.instance.updateText(
@@ -117,7 +114,7 @@ void main() {
     );
     expect(
       updatedMsg10,
-      contains('موضوع الاستفسار: تكلفة التركيب والتمديد الكهربائي'),
+      contains('• موضوع الاستفسار: تكلفة التركيب والتمديد الكهربائي.'),
     );
 
     // Inline uploaded image falls back cleanly to a permanent photo anchor URL
@@ -192,7 +189,10 @@ void main() {
 
     final renderedViews =
         tester.widgetList<ProductImageView>(find.byType(ProductImageView)).toList();
-    expect(renderedViews.any((v) => v.imageUrl.contains('ac_thulth_07.jpg')), isTrue);
+    expect(
+      renderedViews.any((v) => v.imageUrl.contains('ac_thulth_clay_v2_07.png')),
+      isTrue,
+    );
     for (final v in renderedViews) {
       expect(v.imageUrl.contains('assets/thumbs/'), isFalse);
       expect(v.cacheWidth, isNull);
