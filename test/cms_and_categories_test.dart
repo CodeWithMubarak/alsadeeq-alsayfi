@@ -754,4 +754,28 @@ void main() {
     ]);
     expect(sorted.map((p) => p.sortOrder).toList(), [1, 2, 3, 4, 5]);
   });
+
+  test('CatalogService falls back to verified bundled catalog when mobile network blocks Firestore on first visit', () async {
+    SharedPreferences.setMockInitialValues({});
+    final catalog = CatalogService.instance;
+    addTearDown(() => catalog.debugSetStrictCloudForTest(false));
+
+    catalog.debugSetStrictCloudForTest(true);
+    await catalog.init();
+
+    // Still strict before fallback/server response
+    expect(catalog.isCategoriesReady, isFalse);
+    expect(catalog.categories, isEmpty);
+
+    // When mobile data blocks or times out Firestore on first visit, fallback populates verified 6 categories & ordered boxes
+    catalog.debugActivateOfflineFallbackForTest('__categories__');
+    catalog.debugActivateOfflineFallbackForTest('cat:boxes');
+
+    expect(catalog.isCategoriesReady, isTrue);
+    expect(catalog.categories.length, 6);
+    expect(catalog.isCategoryReady('boxes'), isTrue);
+    final boxes = catalog.getProductsByCategory('boxes');
+    expect(boxes.length, 5);
+    expect(boxes.map((p) => p.sortOrder).toList(), [1, 2, 3, 4, 5]);
+  });
 }

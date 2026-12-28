@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_assets.dart';
 import '../mock_data/factory_data.dart';
+import '../mock_data/verified_offline_catalog.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
 import '../models/site_content_model.dart';
@@ -54,6 +55,11 @@ class CatalogService extends ChangeNotifier {
   final Set<String> _verifiedProducts = <String>{};
   final Set<String> _restRequestedCategories = <String>{};
   final Set<String> _restRequestedProducts = <String>{};
+  final Set<String> _failedRestCategories = <String>{};
+  final Set<String> _failedRestProducts = <String>{};
+  bool _categoriesWebRestFailed = false;
+  bool _cloudBootstrapUnavailable = false;
+  bool _cloudSyncAttached = false;
   Future<void>? _webBootstrapFuture;
   List<CategoryModel> _cachedCloudCategories = const [];
   List<SubcategoryModel> _cachedCloudSubcategories = const [];
@@ -104,7 +110,7 @@ class CatalogService extends ChangeNotifier {
 
   void _scheduleOfflineFallback(String scopeKey) {
     if (!_requireCloudSync || _offlineTimers.containsKey(scopeKey)) return;
-    _offlineTimers[scopeKey] = Timer(const Duration(seconds: 6), () {
+    _offlineTimers[scopeKey] = Timer(const Duration(seconds: 4), () {
       _offlineTimers.remove(scopeKey);
       _activateOfflineFallback(scopeKey);
     });
@@ -115,15 +121,59 @@ class CatalogService extends ChangeNotifier {
     _offlineFallbackScopes.remove(scopeKey);
   }
 
+  /// Attaches Firestore realtime listeners after asynchronous Firebase startup.
+  void attachCloudSyncAfterFirebaseInit() {
+    if (!_isInitialized || Firebase.apps.isEmpty) return;
+    _cloudBootstrapUnavailable = false;
+    _initFirestoreSync();
+  }
+
+  /// Marks Firebase JS initialization as unavailable (e.g. blocked or timed out
+  /// on mobile data) so scopes whose REST preload also failed render fallback
+  /// verified catalog data immediately without waiting on dangling timers.
+  void markCloudBootstrapUnavailable() {
+    if (!_requireCloudSync) return;
+    _cloudBootstrapUnavailable = true;
+    if (_categoriesWebRestFailed && !_categoriesServerVerified) {
+      _clearOfflineTimer('__categories__');
+      _activateOfflineFallback('__categories__');
+    }
+    for (final cid in _failedRestCategories.toList()) {
+      if (!_verifiedCategories.contains(cid) && !_allProductsServerVerified) {
+        _clearOfflineTimer('cat:$cid');
+        _activateOfflineFallback('cat:$cid');
+      }
+    }
+    for (final pid in _failedRestProducts.toList()) {
+      if (!_verifiedProducts.contains(pid) && !_allProductsServerVerified) {
+        _clearOfflineTimer('prod:$pid');
+        _activateOfflineFallback('prod:$pid');
+      }
+    }
+  }
+
+  @visibleForTesting
+  void debugActivateOfflineFallbackForTest(String scopeKey) {
+    _activateOfflineFallback(scopeKey);
+  }
+
   void _activateOfflineFallback(String scopeKey) {
     if (!_requireCloudSync) return;
     bool changed = false;
     if (scopeKey == '__categories__' && !_categoriesServerVerified) {
-      if (_cachedCloudCategories.isNotEmpty) {
-        _categories = _sortCategories(_cachedCloudCategories);
+      final fallbackCats = _cachedCloudCategories.isNotEmpty
+          ? _cachedCloudCategories
+          : VerifiedOfflineCatalog.categories;
+      if (fallbackCats.isNotEmpty) {
+        _categories = _sortCategories(fallbackCats);
       }
-      if (!_subcategoriesServerVerified && _cachedCloudSubcategories.isNotEmpty) {
-        _subcategories = _sortSubcategories(_cachedCloudSubcategories);
+      if (!_subcategoriesServerVerified) {
+        final fallbackSubs = _cachedCloudSubcategories.isNotEmpty
+            ? _cachedCloudSubcategories
+            : VerifiedOfflineCatalog.subcategories;
+        if (fallbackSubs.isNotEmpty) {
+          _subcategories = _sortSubcategories(fallbackSubs);
+        }
       }
       changed = _offlineFallbackScopes.add(scopeKey) || changed;
     } else if (scopeKey.startsWith('cat:')) {
@@ -131,26 +181,46 @@ class CatalogService extends ChangeNotifier {
       if (!_verifiedCategories.contains(cid) && !_allProductsServerVerified) {
         final cached =
             _cachedCloudProducts.where((p) => p.categoryId == cid).toList();
-        if (cached.isNotEmpty) {
-          _mergeScopedProducts(cached, categoryId: cid, persist: false);
+        final fallback = cached.isNotEmpty
+            ? cached
+            : VerifiedOfflineCatalog.products
+                .where((p) => p.categoryId == cid)
+                .toList();
+        if (fallback.isNotEmpty) {
+          _mergeScopedProducts(fallback, categoryId: cid, persist: false);
         }
         changed = _offlineFallbackScopes.add(scopeKey) || changed;
       }
     } else if (scopeKey.startsWith('prod:')) {
       final pid = scopeKey.substring(5);
       if (!_verifiedProducts.contains(pid) && !_allProductsServerVerified) {
+        ProductModel? match;
         for (final p in _cachedCloudProducts) {
           if (p.id == pid) {
-            _mergeScopedProducts([p], productId: pid, persist: false);
+            match = p;
             break;
           }
+        }
+        if (match == null) {
+          for (final p in VerifiedOfflineCatalog.products) {
+            if (p.id == pid) {
+              match = p;
+              break;
+            }
+          }
+        }
+        if (match != null) {
+          _mergeScopedProducts([match], productId: pid, persist: false);
         }
         changed = _offlineFallbackScopes.add(scopeKey) || changed;
       }
     } else if (scopeKey == '__all_products__' && !_allProductsServerVerified) {
-      if (_cachedCloudProducts.isNotEmpty) {
+      final fallbackAll = _cachedCloudProducts.isNotEmpty
+          ? _cachedCloudProducts
+          : VerifiedOfflineCatalog.products;
+      if (fallbackAll.isNotEmpty) {
         _products = _sortProducts(
-          _cachedCloudProducts.map(_hydrateProductSync).toList(),
+          fallbackAll.map(_hydrateProductSync).toList(),
         );
       }
       changed = _offlineFallbackScopes.add(scopeKey) || changed;
@@ -170,6 +240,11 @@ class CatalogService extends ChangeNotifier {
     _verifiedProducts.clear();
     _restRequestedCategories.clear();
     _restRequestedProducts.clear();
+    _failedRestCategories.clear();
+    _failedRestProducts.clear();
+    _categoriesWebRestFailed = false;
+    _cloudBootstrapUnavailable = false;
+    _cloudSyncAttached = false;
     _webBootstrapFuture = null;
     _offlineFallbackScopes.clear();
     for (final t in _offlineTimers.values) {
@@ -320,6 +395,9 @@ class CatalogService extends ChangeNotifier {
     notifyListeners();
 
     // 2. Apply preloaded live server REST snapshot if available, then live sync
+    if (_requireCloudSync && kIsWeb && !_categoriesServerVerified) {
+      _scheduleOfflineFallback('__categories__');
+    }
     unawaited(consumeWebBootstrapIfAny());
     _initFirestoreSync();
   }
@@ -348,11 +426,20 @@ class CatalogService extends ChangeNotifier {
 
       if (rawCats != null && !_categoriesServerVerified) {
         _categoriesServerVerified = true;
+        _categoriesWebRestFailed = false;
         _clearOfflineTimer('__categories__');
         _categories = _sortCategories(
           rawCats.map(CategoryModel.fromMap).toList(),
         );
         changed = true;
+      } else if (rawCats == null && !_categoriesServerVerified && kIsWeb) {
+        _categoriesWebRestFailed = true;
+        if (_cloudBootstrapUnavailable) {
+          _clearOfflineTimer('__categories__');
+          _activateOfflineFallback('__categories__');
+        } else {
+          _scheduleOfflineFallback('__categories__');
+        }
       }
       if (rawSubs != null && !_subcategoriesServerVerified) {
         _subcategoriesServerVerified = true;
@@ -382,6 +469,7 @@ class CatalogService extends ChangeNotifier {
             !_verifiedCategories.contains(categoryId) &&
             !_allProductsServerVerified) {
           _verifiedCategories.add(categoryId);
+          _failedRestCategories.remove(categoryId);
           _clearOfflineTimer('cat:$categoryId');
           final serverProducts =
               rawList.map(ProductModel.fromMap).toList();
@@ -390,6 +478,15 @@ class CatalogService extends ChangeNotifier {
             categoryId: categoryId,
             persist: true,
           );
+        } else if (rawList == null &&
+            !_verifiedCategories.contains(categoryId) &&
+            !_allProductsServerVerified &&
+            kIsWeb) {
+          _failedRestCategories.add(categoryId);
+          if (_cloudBootstrapUnavailable) {
+            _clearOfflineTimer('cat:$categoryId');
+            _activateOfflineFallback('cat:$categoryId');
+          }
         }
       } catch (_) {}
     }());
@@ -409,6 +506,7 @@ class CatalogService extends ChangeNotifier {
             !_verifiedProducts.contains(productId) &&
             !_allProductsServerVerified) {
           _verifiedProducts.add(productId);
+          _failedRestProducts.remove(productId);
           _clearOfflineTimer('prod:$productId');
           if (res.found && res.data != null) {
             _mergeScopedProducts(
@@ -422,6 +520,15 @@ class CatalogService extends ChangeNotifier {
               removeProductId: productId,
               persist: true,
             );
+          }
+        } else if (res == null &&
+            !_verifiedProducts.contains(productId) &&
+            !_allProductsServerVerified &&
+            kIsWeb) {
+          _failedRestProducts.add(productId);
+          if (_cloudBootstrapUnavailable) {
+            _clearOfflineTimer('prod:$productId');
+            _activateOfflineFallback('prod:$productId');
           }
         }
       } catch (_) {}
@@ -582,7 +689,9 @@ class CatalogService extends ChangeNotifier {
   /// browsing a category never downloads unrelated categories' documents.
   Future<void> ensureCategoryProductsLoaded(String categoryId) async {
     final scopeKey = 'cat:$categoryId';
-    _scheduleOfflineFallback(scopeKey);
+    if (kIsWeb || Firebase.apps.isNotEmpty) {
+      _scheduleOfflineFallback(scopeKey);
+    }
     _hydrateCategoryViaFastRest(categoryId);
     if (Firebase.apps.isEmpty) {
       _pendingCategoryStreams.add(categoryId);
@@ -634,7 +743,9 @@ class CatalogService extends ChangeNotifier {
   /// product links and details views never download the full catalog.
   Future<void> ensureSingleProductLoaded(String productId) async {
     final scopeKey = 'prod:$productId';
-    _scheduleOfflineFallback(scopeKey);
+    if (kIsWeb || Firebase.apps.isNotEmpty) {
+      _scheduleOfflineFallback(scopeKey);
+    }
     _hydrateSingleProductViaFastRest(productId);
     if (Firebase.apps.isEmpty) {
       _pendingProductDocStreams.add(productId);
@@ -741,9 +852,8 @@ class CatalogService extends ChangeNotifier {
 
   Future<void> ensureCategoryCoversHydrated(String categoryId) async {
     _requestedCategoryHydration = categoryId;
-    if (Firebase.apps.isEmpty) return;
     await ensureCategoryProductsLoaded(categoryId);
-    if (_disableCloudMediaFetching) return;
+    if (Firebase.apps.isEmpty || _disableCloudMediaFetching) return;
     final matching = getProductsByCategory(categoryId);
     if (matching.isEmpty) return;
     await Future.wait(
@@ -767,9 +877,8 @@ class CatalogService extends ChangeNotifier {
 
   Future<void> ensureProductMediaHydrated(String productId) async {
     _requestedProductHydrations.add(productId);
-    if (Firebase.apps.isEmpty) return;
     await ensureSingleProductLoaded(productId);
-    if (_disableCloudMediaFetching) return;
+    if (Firebase.apps.isEmpty || _disableCloudMediaFetching) return;
     await _hydrateProductIfPresent(productId);
   }
 
@@ -1137,7 +1246,8 @@ class CatalogService extends ChangeNotifier {
   }
 
   void _initFirestoreSync() {
-    if (Firebase.apps.isEmpty) return;
+    if (Firebase.apps.isEmpty || _cloudSyncAttached) return;
+    _cloudSyncAttached = true;
     const catScope = '__categories__';
     if (!_categoriesServerVerified) {
       _scheduleOfflineFallback(catScope);

@@ -789,6 +789,13 @@ class SiteContentService extends ChangeNotifier {
     _initFirestoreListeners();
   }
 
+  /// Attaches realtime Firestore listeners once Firebase finishes
+  /// initializing asynchronously after startup.
+  void attachCloudSyncAfterFirebaseInit() {
+    if (!_initialized || Firebase.apps.isEmpty || _contentSub != null) return;
+    _initFirestoreListeners();
+  }
+
   /// Applies early preloaded `site_content/global` server JSON before Firebase JS
   /// SDK initializes so banners, texts, and WhatsApp config update immediately.
   Future<void> consumeWebBootstrapIfAny() {

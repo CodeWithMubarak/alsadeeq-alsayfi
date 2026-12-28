@@ -25,19 +25,20 @@ void main() {
 }
 
 Future<void> _bootstrapAdminAsync() async {
+  unawaited(CatalogService.instance.init());
+  unawaited(SiteContentService.instance.init());
+
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
-    );
+    ).timeout(const Duration(seconds: 8));
     configureFirestorePersistenceSafely();
+    CatalogService.instance.attachCloudSyncAfterFirebaseInit();
+    SiteContentService.instance.attachCloudSyncAfterFirebaseInit();
   } catch (e) {
     debugPrint('Firebase initialization notice: $e');
   }
-  await Future.wait([
-    AdminAuthService.instance.init(),
-    CatalogService.instance.init(),
-    SiteContentService.instance.init(),
-  ]);
+  await AdminAuthService.instance.init();
 }
 
 class AlsiddiqAdminApp extends StatefulWidget {

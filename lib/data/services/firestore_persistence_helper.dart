@@ -15,6 +15,7 @@ void configureFirestorePersistenceSafely() {
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      webExperimentalAutoDetectLongPolling: true,
       webPersistentTabManager: WebPersistentMultipleTabManager(),
     );
     return;
@@ -26,6 +27,7 @@ void configureFirestorePersistenceSafely() {
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      webExperimentalAutoDetectLongPolling: true,
     );
     return;
   } catch (e) {
@@ -35,6 +37,7 @@ void configureFirestorePersistenceSafely() {
   try {
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: false,
+      webExperimentalAutoDetectLongPolling: true,
     );
   } catch (e) {
     debugPrint('Firestore memory-cache fallback notice: $e');

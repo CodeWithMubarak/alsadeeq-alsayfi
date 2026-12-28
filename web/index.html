@@ -7,9 +7,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="الصديق الصيفي - رمز التميز في زمن التعدد - صناعة وتوريد المكيفات، المكيفات الكبيرة، البرادات، الصناديق المعدنية، والصناعات الكهربائية.">
 
-  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="dns-prefetch" href="https://www.gstatic.com">
   <link rel="dns-prefetch" href="https://firestore.googleapis.com">
   <script>
     (function () {
@@ -39,7 +37,7 @@
       }
       function timedFetch(url, opts) {
         var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 7500) : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
         var merged = Object.assign({ cache: 'no-store' }, opts || {});
         if (ctrl) merged.signal = ctrl.signal;
         return fetch(url, merged).finally(function () {
@@ -139,12 +137,9 @@
   </script>
   <link rel="preload" as="script" href="flutter_bootstrap.js">
   <link rel="preload" as="script" href="main.dart.js">
-  <link rel="modulepreload" href="canvaskit/chromium/canvaskit.js">
-  <link rel="preload" as="fetch" href="canvaskit/chromium/canvaskit.wasm" crossorigin>
   <link rel="preload" as="fetch" href="assets/FontManifest.json" crossorigin>
   <link rel="preload" as="font" type="font/ttf" href="assets/assets/fonts/Cairo-Regular.ttf" crossorigin>
   <link rel="preload" as="font" type="font/ttf" href="assets/assets/fonts/Cairo-Bold.ttf" crossorigin>
-  <link rel="preload" as="fetch" href="assets/assets/thumbs/alsadeeq_logo_hq_v6.webp" crossorigin>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -162,21 +157,58 @@
       padding: 0;
       background-color: #f8fbf9;
     }
+    #boot-top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 9999;
+      overflow: hidden;
+      background: rgba(15, 110, 63, 0.14);
+      pointer-events: none;
+    }
+    #boot-top-bar::after {
+      content: "";
+      display: block;
+      width: 42%;
+      height: 100%;
+      background: #0F6E3F;
+      animation: bootSweep 1.25s ease-in-out infinite;
+    }
+    @keyframes bootSweep {
+      0% { transform: translateX(120%); }
+      100% { transform: translateX(-240%); }
+    }
   </style>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function (regs) {
-        for (var i = 0; i < regs.length; i++) {
-          regs[i].unregister();
+        if (regs && regs.length > 0) {
+          for (var i = 0; i < regs.length; i++) {
+            regs[i].unregister();
+          }
+          if (window.caches && caches.keys) {
+            caches.keys().then(function (keys) {
+              for (var j = 0; j < keys.length; j++) {
+                caches.delete(keys[j]);
+              }
+            }).catch(function () {});
+          }
         }
       }).catch(function () {});
     }
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
     });
+    window.addEventListener('flutter-first-frame', function () {
+      var bar = document.getElementById('boot-top-bar');
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    });
   </script>
 </head>
 <body>
+  <div id="boot-top-bar" aria-hidden="true"></div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

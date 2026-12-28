@@ -27,18 +27,22 @@ void main() {
 }
 
 Future<void> _bootstrapCloudAsync() async {
+  // Load local SharedPreferences cache and REST preloads immediately so a
+  // slow or blocked www.gstatic.com on mobile data never stalls startup.
+  unawaited(CatalogService.instance.init());
+  unawaited(SiteContentService.instance.init());
+
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
-    );
+    ).timeout(const Duration(seconds: 7));
     configureFirestorePersistenceSafely();
+    CatalogService.instance.attachCloudSyncAfterFirebaseInit();
+    SiteContentService.instance.attachCloudSyncAfterFirebaseInit();
   } catch (e) {
     debugPrint('Firebase initialization notice: $e');
+    CatalogService.instance.markCloudBootstrapUnavailable();
   }
-  await Future.wait([
-    CatalogService.instance.init(),
-    SiteContentService.instance.init(),
-  ]);
 }
 
 class AlsiddiqFactoryApp extends StatelessWidget {
