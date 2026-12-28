@@ -433,5 +433,17 @@ void main() {
       expect(File(thumb).existsSync(), isTrue);
       expect(AppAssets.originalAssetFor(orig), orig);
     }
+
+    const elecAndTrayAssets = [
+      'assets/images/elec_cat_4c964ca1c1.png',
+      'assets/images/tray_cat_0d72466a15.png',
+    ];
+    for (final orig in elecAndTrayAssets) {
+      final thumb = AppAssets.fastDisplayAssetFor(orig);
+      expect(thumb, startsWith('assets/thumbs/'));
+      expect(File(orig).existsSync(), isTrue);
+      expect(File(thumb).existsSync(), isTrue);
+      expect(AppAssets.originalAssetFor(orig), orig);
+    }
   });
 }
