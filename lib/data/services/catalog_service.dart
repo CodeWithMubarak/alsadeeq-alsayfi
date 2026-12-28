@@ -461,9 +461,9 @@ class CatalogService extends ChangeNotifier {
     };
     final sorted = List<ProductModel>.from(list);
     sorted.sort((a, b) {
-      final oa = orderMap[a.id] ?? 9999;
-      final ob = orderMap[b.id] ?? 9999;
-      if (oa != ob) return oa.compareTo(ob);
+      final sa = a.sortOrder > 0 ? a.sortOrder : (1000 + (orderMap[a.id] ?? 999));
+      final sb = b.sortOrder > 0 ? b.sortOrder : (1000 + (orderMap[b.id] ?? 999));
+      if (sa != sb) return sa.compareTo(sb);
       return a.id.compareTo(b.id);
     });
     return sorted;
@@ -2020,6 +2020,7 @@ class CatalogService extends ChangeNotifier {
       isFeatured: product.isFeatured,
       badge: product.badge,
       subcategoryId: product.subcategoryId,
+      sortOrder: product.sortOrder,
     );
 
     _products.add(newProduct);

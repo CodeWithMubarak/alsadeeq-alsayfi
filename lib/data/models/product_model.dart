@@ -11,6 +11,7 @@ class ProductModel {
   final bool isFeatured;
   final String badge;
   final String subcategoryId;
+  final int sortOrder;
 
   const ProductModel({
     required this.id,
@@ -25,6 +26,7 @@ class ProductModel {
     this.isFeatured = false,
     this.badge = '',
     this.subcategoryId = '',
+    this.sortOrder = 0,
   });
 
   ProductModel copyWith({
@@ -40,6 +42,7 @@ class ProductModel {
     bool? isFeatured,
     String? badge,
     String? subcategoryId,
+    int? sortOrder,
   }) {
     return ProductModel(
       id: id ?? this.id,
@@ -54,6 +57,7 @@ class ProductModel {
       isFeatured: isFeatured ?? this.isFeatured,
       badge: badge ?? this.badge,
       subcategoryId: subcategoryId ?? this.subcategoryId,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 
@@ -71,6 +75,7 @@ class ProductModel {
       'isFeatured': isFeatured,
       'badge': badge,
       'subcategoryId': subcategoryId,
+      'sortOrder': sortOrder,
     };
   }
 
@@ -88,6 +93,7 @@ class ProductModel {
       isFeatured: map['isFeatured'] ?? false,
       badge: map['badge'] ?? '',
       subcategoryId: map['subcategoryId'] ?? '',
+      sortOrder: (map['sortOrder'] as num?)?.toInt() ?? 0,
     );
   }
 }

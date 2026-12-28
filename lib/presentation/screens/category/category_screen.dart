@@ -492,6 +492,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
       return const SizedBox.shrink();
     }
 
+    final headingText = SiteContentService.instance
+        .text('categoryDescriptionHeading', 'وصف منتجات القسم')
+        .trim();
+
     const descStyle = TextStyle(
       fontSize: 15,
       color: AppColors.textMuted,
@@ -505,7 +509,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       decorationColor: AppColors.primaryGreen,
     );
 
-    return LayoutBuilder(
+    final contentBuilder = LayoutBuilder(
       builder: (context, constraints) {
         final textDir = Directionality.maybeOf(context) ?? TextDirection.rtl;
         final double previewWidthLimit =
@@ -594,6 +598,28 @@ class _CategoryScreenState extends State<CategoryScreen> {
           ),
         );
       },
+    );
+
+    if (headingText.isEmpty) {
+      return contentBuilder;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4.0),
+          child: Text(
+            headingText,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: AppColors.textBlack,
+            ),
+          ),
+        ),
+        contentBuilder,
+      ],
     );
   }
 }

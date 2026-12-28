@@ -383,6 +383,12 @@ class SiteContentService extends ChangeNotifier {
 
     // --- Category Page ---
     SiteTextFieldDef(
+      key: 'categoryDescriptionHeading',
+      pageId: 'category_page',
+      label: 'عنوان وصف منتجات القسم',
+      defaultValue: 'وصف منتجات القسم',
+    ),
+    SiteTextFieldDef(
       key: 'airConditionersHeading',
       pageId: 'category_page',
       label: 'عنوان صفحة قسم المكيفات',

@@ -437,6 +437,11 @@ void main() {
     const elecAndTrayAssets = [
       'assets/images/elec_cat_4c964ca1c1.png',
       'assets/images/tray_cat_0d72466a15.png',
+      'assets/images/box_cat_956a378225.png',
+      'assets/images/box_cat_958fc23634.png',
+      'assets/images/box_cat_5c6f45d565.png',
+      'assets/images/box_cat_34cb2d0d41.png',
+      'assets/images/box_cat_656dd32c13.png',
     ];
     for (final orig in elecAndTrayAssets) {
       final thumb = AppAssets.fastDisplayAssetFor(orig);

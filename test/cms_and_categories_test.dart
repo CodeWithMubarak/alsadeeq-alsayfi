@@ -571,9 +571,19 @@ void main() {
     await tester.pumpAndSettle();
 
     final readMoreFinder = find.text('قراءة المزيد');
+    final descHeadingFinder = find.text('وصف منتجات القسم');
     final snippetFinder = find.text(longDesc);
     expect(readMoreFinder, findsOneWidget);
+    expect(descHeadingFinder, findsOneWidget);
     expect(snippetFinder, findsOneWidget);
+
+    final descHeadingWidget = tester.widget<Text>(descHeadingFinder);
+    expect(descHeadingWidget.style?.fontWeight, FontWeight.w900);
+    expect(descHeadingWidget.style?.color, const Color(0xFF14171A));
+    expect(
+      tester.getRect(descHeadingFinder).bottom,
+      lessThanOrEqualTo(tester.getRect(readMoreFinder).top),
+    );
 
     final snippetWidget = tester.widget<Text>(snippetFinder);
     expect(snippetWidget.maxLines, 1);
@@ -590,6 +600,7 @@ void main() {
 
     expect(find.text('قراءة المزيد'), findsNothing);
     expect(find.text('عرض أقل'), findsOneWidget);
+    expect(find.text('وصف منتجات القسم'), findsOneWidget);
     final expandedWidget = tester.widget<Text>(find.text(longDesc));
     expect(expandedWidget.maxLines, isNull);
     expect(tester.getRect(find.text(longDesc)).height, greaterThan(45.0));
@@ -668,5 +679,79 @@ void main() {
 
     await tester.tap(find.text('عرض كافة صور المنتج او الاستفسار'));
     expect(navigatedRoute, '/product/ac_thulth_musallah');
+  });
+
+  test('CatalogService sorts products by explicit sortOrder before id fallback', () {
+    final catalog = CatalogService.instance;
+    catalog.debugSetStrictCloudForTest(true);
+    addTearDown(() => catalog.debugSetStrictCloudForTest(false));
+
+    catalog.debugApplyServerCategorySnapshotForTest('boxes', [
+      const ProductModel(
+        id: 'prod_1798118662762',
+        categoryId: 'boxes',
+        name: 'صناديق عدادات عمائر',
+        code: '',
+        shortDescription: '',
+        detailedDescription: '',
+        imageUrl: 'assets/images/box_cat_34cb2d0d41.png',
+        specifications: {},
+        sortOrder: 4,
+      ),
+      const ProductModel(
+        id: 'prod_1798457133175',
+        categoryId: 'boxes',
+        name: 'صناديق عدادات',
+        code: '',
+        shortDescription: '',
+        detailedDescription: '',
+        imageUrl: 'assets/images/box_cat_656dd32c13.png',
+        specifications: {},
+        sortOrder: 5,
+      ),
+      const ProductModel(
+        id: 'prod_1798119613845',
+        categoryId: 'boxes',
+        name: 'صناديق عدادات عمائر',
+        code: '',
+        shortDescription: '',
+        detailedDescription: '',
+        imageUrl: 'assets/images/box_cat_5c6f45d565.png',
+        specifications: {},
+        sortOrder: 3,
+      ),
+      const ProductModel(
+        id: 'prod_1798112426594',
+        categoryId: 'boxes',
+        name: 'صناديق عدادات الوادي',
+        code: '',
+        shortDescription: '',
+        detailedDescription: '',
+        imageUrl: 'assets/images/box_cat_956a378225.png',
+        specifications: {},
+        sortOrder: 1,
+      ),
+      const ProductModel(
+        id: 'prod_1798117933052',
+        categoryId: 'boxes',
+        name: 'صناديق عدادات الساحل',
+        code: '',
+        shortDescription: '',
+        detailedDescription: '',
+        imageUrl: 'assets/images/box_cat_958fc23634.png',
+        specifications: {},
+        sortOrder: 2,
+      ),
+    ]);
+
+    final sorted = catalog.getProductsByCategory('boxes');
+    expect(sorted.map((p) => p.id).toList(), [
+      'prod_1798112426594',
+      'prod_1798117933052',
+      'prod_1798119613845',
+      'prod_1798118662762',
+      'prod_1798457133175',
+    ]);
+    expect(sorted.map((p) => p.sortOrder).toList(), [1, 2, 3, 4, 5]);
   });
 }
