@@ -312,8 +312,16 @@ class FactoryData {
           'خزان تبريد سريع مصنوع بالكامل من الستانلس ستيل الغذائي 304.',
       detailedDescription:
           'برادة ماء نقية مزودة بفلاتر تنقية متعددة المراحل وضاغط تبريد عالي الكفاءة يضمن ماءً بارداً طوال ساعات الذروة.',
-      imageUrl:
-          'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=800&q=80',
+      imageUrl: 'assets/images/ref_cat_48f32e3f7c.png',
+      galleryImages: [
+        'assets/images/ref_cat_48f32e3f7c.png',
+        'assets/images/ref_cat_5ae6666e56.png',
+        'assets/images/ref_cat_6372ce8ba9.png',
+        'assets/images/ref_cat_7fb53229c5.png',
+        'assets/images/ref_cat_8cb550355c.png',
+        'assets/images/ref_cat_4c74ce9359.png',
+        'assets/images/ref_cat_9282713989.png',
+      ],
       specifications: {
         'عدد الصنابير': '3 بزابيز نحاسية مطلية كروم',
         'سعة التبريد': '75 لتر/ساعة',

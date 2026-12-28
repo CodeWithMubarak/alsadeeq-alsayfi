@@ -415,4 +415,23 @@ void main() {
     expect(html.contains('جاري تحميل الكتالوج والصور'), isFalse);
     expect(html.contains('window.__alsadeeqPreload'), isTrue);
   });
+
+  test('All refrigerator v3 PNGs and crisp WebP display assets exist and map cleanly', () {
+    const sampleRefCovers = [
+      'assets/images/ref_cat_afd60b4a46.png',
+      'assets/images/ref_cat_b61a5d0d4c.png',
+      'assets/images/ref_cat_aff18bbb08.png',
+      'assets/images/ref_cat_94fb963f2b.png',
+      'assets/images/ref_cat_2e5aec1b0e.png',
+      'assets/images/ref_cat_cbed321dde.png',
+      'assets/images/ref_cat_48f32e3f7c.png',
+    ];
+    for (final orig in sampleRefCovers) {
+      final thumb = AppAssets.fastDisplayAssetFor(orig);
+      expect(thumb, startsWith('assets/thumbs/ref_cat_'));
+      expect(File(orig).existsSync(), isTrue);
+      expect(File(thumb).existsSync(), isTrue);
+      expect(AppAssets.originalAssetFor(orig), orig);
+    }
+  });
 }
