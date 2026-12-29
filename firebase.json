@@ -2,7 +2,7 @@
   "hosting": [
     {
       "site": "alsadeeq-alsayfi",
-      "public": "build/web",
+      "public": "site_html",
       "ignore": [
         "firebase.json",
         "**/.*",
@@ -12,10 +12,22 @@
         {
           "source": "**",
           "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
-            }
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+          ]
+        },
+        {
+          "source": "assets/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+          ]
+        },
+        {
+          "source": "icons/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=604800" }
           ]
         }
       ],
@@ -38,10 +50,28 @@
         {
           "source": "**",
           "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
-            }
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+          ]
+        },
+        {
+          "source": "assets/assets/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+          ]
+        },
+        {
+          "source": "canvaskit/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+          ]
+        },
+        {
+          "source": "icons/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=604800" }
           ]
         }
       ],
@@ -54,7 +84,7 @@
     },
     {
       "site": "unti1-4dadd",
-      "public": "build/web",
+      "public": "site_html",
       "ignore": [
         "firebase.json",
         "**/.*",
@@ -64,10 +94,22 @@
         {
           "source": "**",
           "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
-            }
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+          ]
+        },
+        {
+          "source": "assets/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+          ]
+        },
+        {
+          "source": "icons/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=604800" }
           ]
         }
       ],

@@ -62,7 +62,7 @@ void main() {
 
         final decoded = Uri.decodeComponent(uri.split('?text=')[1]);
         final expectedDirectUrl =
-            'https://alsadeeq-alsayfi.pages.dev/#/product/${product.id}?photo=$imageNum';
+            'https://alsadeeq-alsayfi.web.app/#/product/${product.id}?photo=$imageNum';
         expect(
           decoded,
           equals([
@@ -107,7 +107,7 @@ void main() {
       expect(
         msg,
         contains(
-          '• الصورة المرجعية: https://alsadeeq-alsayfi.pages.dev/#/product/prod_1798270216917?photo=${i + 1}',
+          '• الصورة المرجعية: https://alsadeeq-alsayfi.web.app/#/product/prod_1798270216917?photo=${i + 1}',
         ),
       );
     }
@@ -125,7 +125,7 @@ void main() {
       expect(
         msg,
         contains(
-          '• الصورة المرجعية: https://alsadeeq-alsayfi.pages.dev/#/product/lac_jumbo_50?photo=${i + 1}',
+          '• الصورة المرجعية: https://alsadeeq-alsayfi.web.app/#/product/lac_jumbo_50?photo=${i + 1}',
         ),
       );
     }
@@ -179,7 +179,7 @@ void main() {
     );
     expect(
       uploadedUri,
-      'https://alsadeeq-alsayfi.pages.dev/#/product/ac_thulth_musallah?photo=7',
+      'https://alsadeeq-alsayfi.web.app/#/product/ac_thulth_musallah?photo=7',
     );
   });
 

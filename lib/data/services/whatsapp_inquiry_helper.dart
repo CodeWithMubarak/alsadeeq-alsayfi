@@ -8,7 +8,7 @@ import 'site_content_service.dart';
 /// image URLs dynamically from the active catalog product, subcategory, and
 /// image position (editable live from Admin via [SiteContentService]).
 class WhatsAppInquiryHelper {
-  static const String publicStorefrontOrigin = 'https://alsadeeq-alsayfi.pages.dev';
+  static const String publicStorefrontOrigin = 'https://alsadeeq-alsayfi.web.app';
   static const String defaultSalesPhone = '777416219';
 
   static const String subjectPriceAndAvailability = 'السعر والتوفر';

@@ -75,7 +75,7 @@ class _AlsiddiqAdminAppState extends State<AlsiddiqAdminApp> {
 
   Future<void> _openOfficialStore(String route) async {
     final normalized = (route.isEmpty || route == '/') ? '' : '/#$route';
-    final uri = Uri.parse('https://alsadeeq-alsayfi.pages.dev$normalized');
+    final uri = Uri.parse('https://alsadeeq-alsayfi.web.app$normalized');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
