@@ -1,0 +1,161 @@
+name: Manual Netlify Deploy (Storefront & Admin)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Netlify site target to deploy after verification and builds succeed'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - storefront
+          - admin
+
+jobs:
+  verify_and_build:
+    name: Analyze, Test (40) & Prepare Netlify Bundles
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      storefront: ${{ steps.targets.outputs.storefront }}
+      admin: ${{ steps.targets.outputs.admin }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Determine Netlify targets
+        id: targets
+        shell: bash
+        run: |
+          TARGET="${{ inputs.target }}"
+          if [ "$TARGET" = "admin" ]; then
+            echo "storefront=false" >> "$GITHUB_OUTPUT"
+            echo "admin=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TARGET" = "storefront" ]; then
+            echo "storefront=true" >> "$GITHUB_OUTPUT"
+            echo "admin=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "storefront=true" >> "$GITHUB_OUTPUT"
+            echo "admin=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run project tests
+        run: flutter test
+
+      - name: Prepare HTML Storefront bundle (site_html)
+        if: steps.targets.outputs.storefront == 'true'
+        shell: bash
+        run: |
+          mkdir -p site_html/assets
+          cp -a assets/images assets/thumbs assets/fonts site_html/assets/
+          test -f netlify.toml
+          test -f site_html/index.html
+          test -f site_html/_headers
+          test -f site_html/_redirects
+
+      - name: Build Standalone Admin Portal for Netlify (build/admin)
+        if: steps.targets.outputs.admin == 'true'
+        shell: bash
+        run: |
+          rm -rf .dart_tool/flutter_build build/admin
+          flutter build web -t lib/main_admin.dart --output build/admin --release
+          cp scripts/netlify_admin/_headers build/admin/_headers
+          cp scripts/netlify_admin/_redirects build/admin/_redirects
+          test -f build/admin/index.html
+          test -f build/admin/main.dart.js
+          test -f build/admin/_headers
+          test -f build/admin/_redirects
+
+      - name: Upload Storefront bundle artifact
+        if: steps.targets.outputs.storefront == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: netlify-storefront
+          path: site_html
+          retention-days: 1
+
+      - name: Upload Admin bundle artifact
+        if: steps.targets.outputs.admin == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: netlify-admin
+          path: build/admin
+          retention-days: 1
+
+  deploy_storefront:
+    name: Deploy Storefront to Netlify
+    needs: verify_and_build
+    if: ${{ success() && (inputs.target == 'both' || inputs.target == 'storefront') && needs.verify_and_build.outputs.storefront == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Download verified Storefront bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: netlify-storefront
+          path: site_html
+
+      - name: Verify Storefront bundle before Netlify deploy
+        shell: bash
+        run: |
+          test -f site_html/index.html
+          test -f site_html/_headers
+          test -f site_html/_redirects
+
+      - name: Deploy Storefront to Netlify
+        shell: bash
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID_STOREFRONT }}
+        run: npx --yes netlify-cli@latest deploy --dir=site_html --prod --site="$NETLIFY_SITE_ID"
+
+  deploy_admin:
+    name: Deploy Admin Portal to Netlify
+    needs: verify_and_build
+    if: ${{ success() && (inputs.target == 'both' || inputs.target == 'admin') && needs.verify_and_build.outputs.admin == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Download verified Admin bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: netlify-admin
+          path: build/admin
+
+      - name: Verify Admin bundle before Netlify deploy
+        shell: bash
+        run: |
+          test -f build/admin/index.html
+          test -f build/admin/main.dart.js
+          test -f build/admin/_headers
+          test -f build/admin/_redirects
+
+      - name: Deploy Admin Portal to Netlify
+        shell: bash
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID_ADMIN }}
+        run: npx --yes netlify-cli@latest deploy --dir=build/admin --prod --site="$NETLIFY_SITE_ID"

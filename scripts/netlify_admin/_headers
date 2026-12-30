@@ -1,0 +1,38 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/assets/thumbs/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/assets/fonts/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/assets/images/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/thumbs/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/fonts/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/AssetManifest.bin
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/AssetManifest.bin.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/FontManifest.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/NOTICES
+  Cache-Control: public, max-age=0, must-revalidate
+
+/canvaskit/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/icons/*
+  Cache-Control: public, max-age=604800

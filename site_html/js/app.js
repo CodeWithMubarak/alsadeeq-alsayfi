@@ -4,9 +4,24 @@
     cats: 'alsadeeq_html_cats_v1',
     subs: 'alsadeeq_html_subs_v1',
     site: 'alsadeeq_html_site_v1',
-    prods: 'alsadeeq_html_prods_v1'
+    prods: 'alsadeeq_html_prods_v1',
+    compare: 'alsadeeq_html_compare_v1'
   };
   var FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/unti1-4dadd/databases/(default)/documents';
+
+  function loadInitialCompareState() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEYS.compare);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') {
+        return {
+          air_conditioners: Array.isArray(parsed.air_conditioners) ? parsed.air_conditioners.slice(0, 3) : [],
+          refrigerators: Array.isArray(parsed.refrigerators) ? parsed.refrigerators.slice(0, 3) : []
+        };
+      }
+    } catch (_) {}
+    return { air_conditioners: [], refrigerators: [] };
+  }
 
   var state = {
     categories: [],
@@ -21,7 +36,10 @@
     selectedSubcategoryId: null,
     isDescExpanded: false,
     isStoryExpanded: false,
-    drawerOpen: false
+    drawerOpen: false,
+    compareByCategory: loadInitialCompareState(),
+    compareDiffOnly: false,
+    comparePickerOpen: false
   };
 
   function escapeHtml(str) {
@@ -85,11 +103,165 @@
   }
 
   function sortProducts(list) {
+    var cmp = window.ALSADEEQ_COMPARE;
     return list.slice().sort(function (a, b) {
-      var sa = (a.sortOrder > 0) ? a.sortOrder : 1000;
-      var sb = (b.sortOrder > 0) ? b.sortOrder : 1000;
+      var sa = cmp ? cmp.getProductSortRank(a) : ((a.sortOrder > 0) ? a.sortOrder : 1000);
+      var sb = cmp ? cmp.getProductSortRank(b) : ((b.sortOrder > 0) ? b.sortOrder : 1000);
       if (sa !== sb) return sa - sb;
       return String(a.id).localeCompare(String(b.id));
+    });
+  }
+
+  function showToast(msg) {
+    var toast = document.getElementById('toast-banner');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.hidden = false;
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(function () { toast.hidden = true; }, 3500);
+  }
+
+  function saveCompareState() {
+    writeStorage(CACHE_KEYS.compare, state.compareByCategory);
+  }
+
+  function getCompareIds(categoryId) {
+    if (!categoryId || !state.compareByCategory[categoryId]) return [];
+    return state.compareByCategory[categoryId];
+  }
+
+  function isProductCompared(product) {
+    if (!product || !window.ALSADEEQ_COMPARE || !window.ALSADEEQ_COMPARE.isSupportedCategory(product.categoryId)) return false;
+    return getCompareIds(product.categoryId).indexOf(product.id) !== -1;
+  }
+
+  function toggleCompareProduct(product) {
+    if (!product || !window.ALSADEEQ_COMPARE || !window.ALSADEEQ_COMPARE.isSupportedCategory(product.categoryId)) return;
+    var list = state.compareByCategory[product.categoryId] || [];
+    var idx = list.indexOf(product.id);
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      state.compareByCategory[product.categoryId] = list;
+      saveCompareState();
+      showToast('تمت إزالة «' + product.name + '» من المقارنة');
+    } else {
+      if (list.length >= 3) {
+        showToast('الحد الأقصى للمقارنة 3 منتجات من نفس القسم فقط');
+        return;
+      }
+      list.push(product.id);
+      state.compareByCategory[product.categoryId] = list;
+      saveCompareState();
+      showToast('تمت إضافة «' + product.name + '» للمقارنة (' + list.length + ' / 3)');
+    }
+    renderCurrentRoute();
+  }
+
+  function removeCompareProductId(categoryId, productId) {
+    var list = getCompareIds(categoryId);
+    var idx = list.indexOf(productId);
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      state.compareByCategory[categoryId] = list;
+      saveCompareState();
+      renderCurrentRoute();
+    }
+  }
+
+  function clearCompareCategory(categoryId) {
+    if (!state.compareByCategory[categoryId]) return;
+    state.compareByCategory[categoryId] = [];
+    saveCompareState();
+    renderCurrentRoute();
+  }
+
+  function resolveCompareProducts(categoryId) {
+    var ids = getCompareIds(categoryId);
+    var fbProds = (window.ALSADEEQ_FALLBACK_CATALOG && window.ALSADEEQ_FALLBACK_CATALOG.products) || [];
+    var res = [];
+    ids.forEach(function (id) {
+      var p = state.productsById[id] || fbProds.find(function (x) { return x.id === id; });
+      if (p && p.categoryId === categoryId) res.push(p);
+    });
+    return res;
+  }
+
+  function activeDockCategory(route) {
+    if (!route || route.type === 'compare') return null;
+    if (route.type === 'category' && window.ALSADEEQ_COMPARE.isSupportedCategory(route.categoryId)) {
+      return getCompareIds(route.categoryId).length ? route.categoryId : null;
+    }
+    if (route.type === 'product') {
+      var p = state.productsById[route.productId];
+      if (p && window.ALSADEEQ_COMPARE.isSupportedCategory(p.categoryId) && getCompareIds(p.categoryId).length) {
+        return p.categoryId;
+      }
+    }
+    if (getCompareIds('air_conditioners').length) return 'air_conditioners';
+    if (getCompareIds('refrigerators').length) return 'refrigerators';
+    return null;
+  }
+
+  function renderCompareDock() {
+    var dock = document.getElementById('compare-dock');
+    if (!dock) return;
+    var route = parseRoute();
+    var cid = activeDockCategory(route);
+    if (!cid) {
+      dock.hidden = true;
+      dock.innerHTML = '';
+      return;
+    }
+    var prods = resolveCompareProducts(cid);
+    if (!prods.length) {
+      dock.hidden = true;
+      dock.innerHTML = '';
+      return;
+    }
+    var count = prods.length;
+    var ready = count >= 2;
+    var catLabel = (window.ALSADEEQ_COMPARE.SUPPORTED_CATEGORIES[cid] && window.ALSADEEQ_COMPARE.SUPPORTED_CATEGORIES[cid].shortLabel) || '';
+    var chipsHtml = prods.map(function (p) {
+      return '<span class="cmp-dock-chip">' +
+        '<span>' + escapeHtml(p.name) + '</span>' +
+        '<button type="button" class="cmp-dock-chip-rm" data-dock-rm="' + escapeHtml(p.id) + '" title="إزالة">×</button>' +
+      '</span>';
+    }).join('');
+
+    dock.innerHTML =
+      '<div class="cmp-dock-inner">' +
+        '<div class="cmp-dock-info">' +
+          '<div class="cmp-dock-title-row">' +
+            '<span class="cmp-dock-badge">' + count + ' / 3</span>' +
+            '<strong>مقارنة ' + escapeHtml(catLabel) + '</strong>' +
+            '<span class="cmp-dock-hint">' + (ready ? 'جاهز للمقارنة' : 'اختر منتجاً آخر للمقارنة') + '</span>' +
+          '</div>' +
+          '<div class="cmp-dock-chips">' + chipsHtml + '</div>' +
+        '</div>' +
+        '<div class="cmp-dock-actions">' +
+          '<button type="button" class="btn-primary cmp-dock-go" id="cmp-dock-go-btn">' +
+            svgIcon('compare', 16) +
+            '<span>قارن المنتجات المختارة</span>' +
+          '</button>' +
+          '<button type="button" class="cmp-dock-clear" id="cmp-dock-clear-btn" title="إزالة الكل">إزالة الكل</button>' +
+        '</div>' +
+      '</div>';
+    dock.hidden = false;
+
+    dock.querySelectorAll('[data-dock-rm]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        removeCompareProductId(cid, btn.getAttribute('data-dock-rm'));
+      });
+    });
+    document.getElementById('cmp-dock-clear-btn').addEventListener('click', function () {
+      clearCompareCategory(cid);
+    });
+    document.getElementById('cmp-dock-go-btn').addEventListener('click', function () {
+      if (prods.length < 2) {
+        showToast('يرجى اختيار منتجين على الأقل (حتى 3 منتجات) لبدء المقارنة');
+        return;
+      }
+      navigate('/compare/' + cid);
     });
   }
 
@@ -232,8 +404,11 @@
     }
     var catMatch = path.match(/^\/category\/([^/]+)/);
     if (catMatch) return { type: 'category', categoryId: decodeURIComponent(catMatch[1]), path: path };
+    var cmpMatch = path.match(/^\/compare\/([^/]+)/);
+    if (cmpMatch) return { type: 'compare', categoryId: decodeURIComponent(cmpMatch[1]), path: path };
     var prodMatch = path.match(/^\/product\/([^/]+)/);
     if (prodMatch) return { type: 'product', productId: decodeURIComponent(prodMatch[1]), photo: parseInt(query.photo || '', 10) || null, path: path };
+    if (path === '/about') return { type: 'about', path: '/about' };
     if (path === '/contact') return { type: 'contact', path: path };
     return { type: 'home', path: '/' };
   }
@@ -287,7 +462,14 @@
       book: 'M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z',
       up: 'M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z',
       send: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z',
-      campaign: 'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z'
+      campaign: 'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z',
+      check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+      close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+      plus: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
+      compare: 'M10 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h5v2h2V1h-2v2zm0 15H5l5-6v6zm9-15h-5v2h5v13l-5-6v9h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z',
+      eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+      flag: 'M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z',
+      trash: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z'
     };
     var d = paths[name] || paths.verified;
     return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
@@ -327,6 +509,9 @@
           svgIcon('grid', 22) + '<span>' + escapeHtml(getText('navCategories')) + '</span>' +
         '</button>' +
         '<div class="drawer-sublist">' + catsHtml + '</div>' +
+        '<button type="button" class="drawer-tile ' + (route.type === 'about' ? 'active' : '') + '" data-nav="/about">' +
+          svgIcon('factory', 22) + '<span>' + escapeHtml(getText('homeAboutBtn', 'تعرّف على المصنع')) + '</span>' +
+        '</button>' +
         '<button type="button" class="drawer-tile ' + (route.type === 'contact' ? 'active' : '') + '" data-nav="/contact">' +
           svgIcon('contact', 22) + '<span>' + escapeHtml(getText('navContact')) + '</span>' +
         '</button>' +
@@ -409,6 +594,7 @@
           '<div class="footer-col-links">' +
             '<h4 class="footer-heading">' + escapeHtml(getText('footerQuickLinksTitle')) + '</h4>' +
             '<button type="button" class="footer-link" data-nav="/">' + escapeHtml(getText('navHome')) + '</button>' +
+            '<button type="button" class="footer-link" data-nav="/about">' + escapeHtml(getText('homeAboutBtn', 'تعرّف على المصنع')) + '</button>' +
             '<button type="button" class="footer-link" data-nav="/contact">' + escapeHtml(getText('navContact')) + '</button>' +
             '<button type="button" class="footer-link" data-nav="#categories">' + escapeHtml(getText('navCategories')) + '</button>' +
           '</div>' +
@@ -564,21 +750,18 @@
         '</div>' +
       '</section>' +
 
-      '<section class="stats-section">' +
-        '<div class="stats-grid">' +
-          '<div class="stat-card"><div class="stat-icon-box">' + svgIcon('verified', 26) + '</div><div><h3 class="stat-title">' + escapeHtml(getText('homeStat1Title')) + '</h3><p class="stat-desc">' + escapeHtml(getText('homeStat1Desc')) + '</p></div></div>' +
-          '<div class="stat-card"><div class="stat-icon-box">' + svgIcon('factory', 26) + '</div><div><h3 class="stat-title">' + escapeHtml(getText('homeStat2Title')) + '</h3><p class="stat-desc">' + escapeHtml(getText('homeStat2Desc')) + '</p></div></div>' +
-          '<div class="stat-card"><div class="stat-icon-box">' + svgIcon('security', 26) + '</div><div><h3 class="stat-title">' + escapeHtml(getText('homeStat3Title')) + '</h3><p class="stat-desc">' + escapeHtml(getText('homeStat3Desc')) + '</p></div></div>' +
-          '<div class="stat-card"><div class="stat-icon-box">' + svgIcon('support', 26) + '</div><div><h3 class="stat-title">' + escapeHtml(getText('homeStat4Title')) + '</h3><p class="stat-desc">' + escapeHtml(getText('homeStat4Desc')) + '</p></div></div>' +
-        '</div>' +
-      '</section>' +
-
       '<section class="palm-section">' +
         '<div class="palm-inner">' +
           '<div class="palm-hero-grid">' +
-            '<div class="palm-photo-card" id="palm-story-img-btn">' +
-              '<img src="' + escapeHtml(fastAsset(storyUrl)) + '" alt="' + escapeHtml(storyMedia.alt) + '">' +
-              '<div class="palm-photo-badge"><div class="palm-photo-pill"><span style="color:var(--primary-green);display:inline-flex">' + svgIcon('park', 22) + '</span><div><div style="font-weight:700;font-size:13px">' + escapeHtml(getText('storyPalmCardTitle')) + '</div><div style="font-size:11px;color:var(--text-muted)">' + escapeHtml(getText('storyPalmCardSubtitle')) + '</div></div></div></div>' +
+            '<div class="palm-visual-pair">' +
+              '<div class="palm-visual-card clickable" id="palm-story-img-btn">' +
+                '<div class="palm-visual-media"><img src="' + escapeHtml(fastAsset(photoUrl)) + '" alt="' + escapeHtml(photoMedia.alt) + '"></div>' +
+                '<div class="palm-visual-cap"><strong>' + escapeHtml(getText('storyPalmCardTitle')) + '</strong><span>' + escapeHtml(getText('storyPalmCardSubtitle')) + '</span></div>' +
+              '</div>' +
+              '<div class="palm-visual-card">' +
+                '<div class="palm-visual-media logo-box"><img src="' + escapeHtml(fastAsset(heroLogo.url || window.ALSADEEQ_ASSETS.logo)) + '" alt="' + escapeHtml(heroLogo.alt) + '"></div>' +
+                '<div class="palm-visual-cap"><strong>' + escapeHtml(getText('storyLogoCardCaption', 'شعار المصنع')) + '</strong><span>' + escapeHtml(getText('appSlogan')) + '</span></div>' +
+              '</div>' +
             '</div>' +
             '<div>' +
               '<span class="palm-story-badge">' + escapeHtml(getText('storyBadge')) + '</span>' +
@@ -599,6 +782,28 @@
           '</div>' +
           chaptersHtml +
           renderSocialCardHtml() +
+        '</div>' +
+      '</section>' +
+
+      '<section class="home-about-section">' +
+        '<div class="home-about-card">' +
+          '<div class="home-about-copy">' +
+            '<span class="palm-story-badge">' + escapeHtml(getText('homeAboutBadge', 'من نحن')) + '</span>' +
+            '<h2 class="home-about-title">' + escapeHtml(getText('homeAboutTitle', 'مصنع الصديق الصيفي')) + '</h2>' +
+            '<p class="home-about-desc">' + escapeHtml(getText('homeAboutSummary')) + '</p>' +
+            '<div>' +
+              '<button type="button" class="btn-primary" id="home-about-more-btn">' +
+                svgIcon('factory', 18) +
+                '<span>' + escapeHtml(getText('homeAboutBtn', 'تعرّف على المصنع')) + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="home-about-year-box">' +
+            '<span class="home-about-since">' + escapeHtml(getText('homeAboutSinceLabel', 'خبرة صناعية منذ')) + '</span>' +
+            '<strong class="home-about-year">' + escapeHtml(getText('homeAboutSinceYear', '1999')) + '</strong>' +
+            '<span class="home-about-city">' + escapeHtml(getText('homeAboutCity', 'حضرموت، تريم')) + '</span>' +
+            '<span class="home-about-district">' + escapeHtml(getText('homeAboutDistrict', 'دمون')) + '</span>' +
+          '</div>' +
         '</div>' +
       '</section>' +
 
@@ -678,6 +883,83 @@
     if (storyToggle) storyToggle.addEventListener('click', function () { state.isStoryExpanded = !state.isStoryExpanded; renderCurrentRoute(); });
     var ctaBtn = document.getElementById('home-cta-contact');
     if (ctaBtn) ctaBtn.addEventListener('click', function () { navigate('/contact'); });
+    var aboutBtn = document.getElementById('home-about-more-btn');
+    if (aboutBtn) aboutBtn.addEventListener('click', function () { navigate('/about'); });
+  }
+
+  function renderAbout(main) {
+    var goals = (window.ALSADEEQ_DEFAULTS && window.ALSADEEQ_DEFAULTS.aboutGoals) || [];
+    var goalsHtml = goals.map(function (g, idx) {
+      return '<article class="about-goal-card">' +
+        '<div class="about-goal-top">' +
+          '<div class="about-goal-icon">' + svgIcon(g.icon || 'verified', 24) + '</div>' +
+          '<span class="about-goal-num">0' + (idx + 1) + '</span>' +
+        '</div>' +
+        '<h3>' + escapeHtml(g.title) + '</h3>' +
+        '<p>' + escapeHtml(g.text) + '</p>' +
+      '</article>';
+    }).join('');
+
+    main.innerHTML =
+      '<div class="cat-banner">' +
+        '<div class="cat-banner-inner">' +
+          '<div class="breadcrumbs">' +
+            '<button type="button" class="crumb-btn" id="about-crumb-home">' + svgIcon('arrow_forward', 16) + '<span>' + escapeHtml(getText('backToHome')) + '</span></button>' +
+            '<span class="crumb-sep">/</span>' +
+            '<span class="crumb-current">' + escapeHtml(getText('aboutPageTitle', 'تعرّف على المصنع')) + '</span>' +
+          '</div>' +
+          '<div class="cat-title-row">' +
+            '<h1 class="cat-title">' + escapeHtml(getText('homeAboutTitle', 'مصنع الصديق الصيفي')) + '</h1>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="about-wrap">' +
+        '<section class="about-who-card">' +
+          '<div class="about-who-head">' +
+            '<span class="palm-story-badge">' + escapeHtml(getText('aboutWhoWeAreTitle', 'من نحن')) + '</span>' +
+            '<span class="about-since-pill">' + escapeHtml(getText('homeAboutSinceLabel', 'خبرة صناعية منذ') + ' ' + getText('homeAboutSinceYear', '1999')) + '</span>' +
+          '</div>' +
+          '<h2>' + escapeHtml(getText('homeAboutTitle', 'مصنع الصديق الصيفي')) + ' — ' + escapeHtml(getText('appSlogan')) + '</h2>' +
+          '<p>' + escapeHtml(getText('aboutWhoWeAreBody1')) + '</p>' +
+          '<p>' + escapeHtml(getText('aboutWhoWeAreBody2')) + '</p>' +
+          '<div class="about-location-bar">' +
+            '<span>' + svgIcon('pin', 18) + ' ' + escapeHtml(getText('factoryLocation')) + '</span>' +
+            '<span>' + svgIcon('phone', 18) + ' ' + escapeHtml(getText('factoryPhone')) + '</span>' +
+          '</div>' +
+        '</section>' +
+
+        '<section class="about-mv-grid">' +
+          '<article class="about-mv-card">' +
+            '<div class="about-mv-icon">' + svgIcon('flag', 24) + '</div>' +
+            '<h3>' + escapeHtml(getText('aboutMissionTitle', 'رسالتنا')) + '</h3>' +
+            '<p>' + escapeHtml(getText('aboutMissionBody')) + '</p>' +
+          '</article>' +
+          '<article class="about-mv-card">' +
+            '<div class="about-mv-icon brown">' + svgIcon('eye', 24) + '</div>' +
+            '<h3>' + escapeHtml(getText('aboutVisionTitle', 'رؤيتنا')) + '</h3>' +
+            '<p>' + escapeHtml(getText('aboutVisionBody')) + '</p>' +
+          '</article>' +
+        '</section>' +
+
+        '<section class="about-goals-sec">' +
+          '<div class="section-header-center" style="margin-bottom:28px">' +
+            '<span class="sh-tag">' + escapeHtml(getText('homeAboutTitle', 'مصنع الصديق الصيفي')) + '</span>' +
+            '<h2 class="sh-title">' + escapeHtml(getText('aboutGoalsTitle', 'أهدافنا')) + '</h2>' +
+            '<div class="sh-line"></div>' +
+          '</div>' +
+          '<div class="about-goals-grid">' + goalsHtml + '</div>' +
+        '</section>' +
+
+        '<div class="about-bottom-cta">' +
+          '<button type="button" class="btn-primary about-browse-btn" id="about-browse-products">' +
+            svgIcon('grid', 20) +
+            '<span>' + escapeHtml(getText('aboutBrowseProductsBtn', 'استعرض منتجاتنا')) + '</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+
+    document.getElementById('about-crumb-home').addEventListener('click', function () { navigate('/'); });
+    document.getElementById('about-browse-products').addEventListener('click', function () { navigate('#categories'); });
   }
 
   function renderCategory(main, categoryId) {
@@ -747,6 +1029,38 @@
       '</article>';
     }).join('');
 
+    var isCmpSupported = window.ALSADEEQ_COMPARE && window.ALSADEEQ_COMPARE.isSupportedCategory(categoryId);
+    var cmpSectionHtml = '';
+    if (isCmpSupported) {
+      var cmpSelected = resolveCompareProducts(categoryId);
+      var cmpCount = cmpSelected.length;
+      var cmpChipsHtml = cmpCount
+        ? cmpSelected.map(function (sp) {
+            return '<span class="cmp-cat-chip">' +
+              '<span>' + escapeHtml(sp.name) + '</span>' +
+              '<button type="button" class="cmp-cat-chip-rm" data-cat-cmp-rm="' + escapeHtml(sp.id) + '" title="إزالة">×</button>' +
+            '</span>';
+          }).join('')
+        : '<span class="cmp-cat-empty">افتح صفحة تفاصيل أي منتج واضغط «إضافة للمقارنة» لاختيار من منتجين إلى 3 منتجات.</span>';
+
+      cmpSectionHtml =
+        '<div class="cmp-cat-bar">' +
+          '<div class="cmp-cat-bar-copy">' +
+            '<div class="cmp-cat-bar-head">' +
+              '<h3>المنتجات المختارة للمقارنة</h3>' +
+              '<span class="cmp-cat-count">' + (cmpCount ? ('تم اختيار ' + cmpCount + ' من أصل 3') : 'حتى 3 منتجات من نفس القسم') + '</span>' +
+            '</div>' +
+            '<div class="cmp-cat-chips">' + cmpChipsHtml + '</div>' +
+          '</div>' +
+          '<div class="cmp-cat-bar-actions">' +
+            '<button type="button" class="btn-primary" id="cat-compare-go"' + (cmpCount < 2 ? ' data-need-more="1"' : '') + '>' +
+              svgIcon('compare', 18) +
+              '<span>قارن المنتجات المختارة</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+    }
+
     main.innerHTML =
       '<div class="cat-banner">' +
         '<div class="cat-banner-inner">' +
@@ -770,8 +1084,27 @@
         subHtml +
         sectionTitleHtml +
         '<div class="products-grid">' + cardsHtml + '</div>' +
+        cmpSectionHtml +
         '<div class="back-home-wrap"><button type="button" class="btn-back-outline" id="cat-footer-home">' + svgIcon('arrow_forward', 18) + '<span>' + escapeHtml(getText('backToHomeFull')) + '</span></button></div>' +
       '</div>';
+
+    if (isCmpSupported) {
+      main.querySelectorAll('[data-cat-cmp-rm]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          removeCompareProductId(categoryId, btn.getAttribute('data-cat-cmp-rm'));
+        });
+      });
+      var catCmpBtn = document.getElementById('cat-compare-go');
+      if (catCmpBtn) {
+        catCmpBtn.addEventListener('click', function () {
+          if (getCompareIds(categoryId).length < 2) {
+            showToast('يرجى اختيار منتجين على الأقل من صفحات تفاصيل المنتجات لبدء المقارنة');
+            return;
+          }
+          navigate('/compare/' + categoryId);
+        });
+      }
+    }
 
     document.getElementById('crumb-home').addEventListener('click', function () { navigate('/'); });
     document.getElementById('cat-footer-home').addEventListener('click', function () { navigate('/'); });
@@ -876,6 +1209,18 @@
       infoStackHtml = '<div class="pd-info-stack">' + descCard + specsCard + '</div>';
     }
 
+    var canCompare = window.ALSADEEQ_COMPARE && window.ALSADEEQ_COMPARE.isSupportedCategory(product.categoryId);
+    var isCompared = canCompare && isProductCompared(product);
+    var pdHeaderHtml = canCompare
+      ? '<div class="pd-header-row">' +
+          '<h1 class="pd-title pd-title-inline">' + escapeHtml(product.name) + '</h1>' +
+          '<button type="button" class="compare-glass-btn' + (isCompared ? ' active' : '') + '" id="pd-compare-toggle" aria-pressed="' + (isCompared ? 'true' : 'false') + '">' +
+            '<span class="compare-check-box">' + (isCompared ? svgIcon('check', 14) : '') + '</span>' +
+            '<span>' + (isCompared ? 'تمت الإضافة للمقارنة' : 'إضافة للمقارنة') + '</span>' +
+          '</button>' +
+        '</div>'
+      : '<h1 class="pd-title">' + escapeHtml(product.name) + '</h1>';
+
     main.innerHTML =
       '<div class="pd-wrap">' +
         '<div class="breadcrumbs">' +
@@ -884,7 +1229,7 @@
           (cat ? '<button type="button" class="crumb-btn" id="pd-cat">' + escapeHtml(cat.title) + '</button><span class="crumb-sep">/</span>' : '') +
           '<span class="crumb-current">' + escapeHtml(product.name) + '</span>' +
         '</div>' +
-        '<h1 class="pd-title">' + escapeHtml(product.name) + '</h1>' +
+        pdHeaderHtml +
         '<div class="pd-gallery-stack">' + galleryHtml + '</div>' +
         infoStackHtml +
         '<div class="pd-inquiry-box">' +
@@ -907,6 +1252,8 @@
     if (pdCat && cat) pdCat.addEventListener('click', function () { navigate('/category/' + cat.id); });
     var pdBackCat = document.getElementById('pd-back-cat');
     if (pdBackCat && cat) pdBackCat.addEventListener('click', function () { navigate('/category/' + cat.id); });
+    var cmpToggle = document.getElementById('pd-compare-toggle');
+    if (cmpToggle) cmpToggle.addEventListener('click', function () { toggleCompareProduct(product); });
 
     main.querySelectorAll('[data-zoom-idx]').forEach(function (el) {
       el.addEventListener('click', function () {
@@ -987,9 +1334,234 @@
     });
   }
 
+  function renderCompare(main, categoryId) {
+    var cmp = window.ALSADEEQ_COMPARE;
+    if (!cmp || !cmp.isSupportedCategory(categoryId)) {
+      main.innerHTML =
+        '<div class="empty-state">' +
+          '<h2 style="margin:0">المقارنة متاحة لقسم المكيفات وقسم البرادات فقط</h2>' +
+          '<button type="button" class="btn-primary" id="cmp-go-home">' + escapeHtml(getText('backToHome')) + '</button>' +
+        '</div>';
+      document.getElementById('cmp-go-home').addEventListener('click', function () { navigate('/'); });
+      return;
+    }
+
+    if (!state.categoriesReady || !state.verifiedCategories[categoryId]) {
+      main.innerHTML = '<div class="empty-state" style="padding:120px 20px"><div class="spinner-ring"></div></div>';
+      return;
+    }
+
+    var cat = getCategoryById(categoryId);
+    var pageTitle = cmp.getCategoryTitle(categoryId);
+    var allCatProducts = getProductsByCategory(categoryId);
+    var selected = resolveCompareProducts(categoryId);
+    var waPhone = getNonEmptyText('whatsappPrimary', '777416219');
+
+    var availableToAdd = allCatProducts.filter(function (ap) {
+      return !selected.some(function (sp) { return sp.id === ap.id; });
+    });
+
+    var pickerHtml = '';
+    if (state.comparePickerOpen && selected.length < 3 && availableToAdd.length) {
+      pickerHtml =
+        '<div class="cmp-picker-card">' +
+          '<div class="cmp-picker-head">' +
+            '<strong>اختر منتجاً لإضافته إلى المقارنة</strong>' +
+            '<button type="button" class="cmp-picker-close" id="cmp-picker-close">×</button>' +
+          '</div>' +
+          '<div class="cmp-picker-list">' +
+            availableToAdd.map(function (ap) {
+              return '<button type="button" class="cmp-picker-item" data-cmp-add="' + escapeHtml(ap.id) + '">' +
+                '<img src="' + escapeHtml(fastAsset(ap.imageUrl)) + '" alt="' + escapeHtml(ap.name) + '">' +
+                '<span>' + escapeHtml(ap.name) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+    }
+
+    var bodyHtml = '';
+    if (selected.length < 2) {
+      bodyHtml =
+        '<div class="cmp-empty-box">' +
+          '<h2>' + (selected.length === 1 ? 'تم اختيار منتج واحد فقط' : 'لم يتم اختيار منتجات للمقارنة بعد') + '</h2>' +
+          '<p>اختر منتجين على الأقل (وحتى 3 منتجات كحد أقصى) من نفس القسم لعرض جدول المقارنة والمواصفات.</p>' +
+          '<div class="cmp-empty-actions">' +
+            (availableToAdd.length ? '<button type="button" class="btn-primary" id="cmp-open-add-empty">' + svgIcon('plus', 18) + '<span>اختر منتجاً من القائمة</span></button>' : '') +
+            '<button type="button" class="btn-outline-green" id="cmp-back-cat">' + svgIcon('arrow_forward', 18) + '<span>العودة إلى ' + escapeHtml(cat ? cat.title : pageTitle) + '</span></button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      var matrix = cmp.buildComparisonMatrix(categoryId, selected);
+      var visibleRows = state.compareDiffOnly ? matrix.filter(function (r) { return r.isDifferent; }) : matrix;
+
+      var colHeadsHtml = selected.map(function (p, colIdx) {
+        var origImg = originalAsset(p.imageUrl) || fastAsset(p.imageUrl);
+        return '<th class="cmp-prod-col">' +
+          '<div class="cmp-prod-head-card">' +
+            '<button type="button" class="cmp-col-remove" data-cmp-rm="' + escapeHtml(p.id) + '" title="إزالة من المقارنة">×</button>' +
+            '<div class="cmp-prod-thumb" data-cmp-zoom="' + colIdx + '">' +
+              '<img src="' + escapeHtml(origImg) + '" alt="' + escapeHtml(p.name) + '">' +
+            '</div>' +
+            '<h3 class="cmp-prod-name">' + escapeHtml(p.name) + '</h3>' +
+            '<button type="button" class="cmp-details-btn" data-cmp-view="' + escapeHtml(p.id) + '">عرض تفاصيل المنتج</button>' +
+          '</div>' +
+        '</th>';
+      }).join('');
+
+      var rowsHtml = visibleRows.length
+        ? visibleRows.map(function (row) {
+            var cells = row.values.map(function (v) {
+              return '<td class="' + (v === cmp.MISSING ? 'cmp-val-missing' : '') + '">' + escapeHtml(v) + '</td>';
+            }).join('');
+            return '<tr class="' + (row.isDifferent ? 'cmp-row-diff' : 'cmp-row-same') + '">' +
+              '<th scope="row" class="cmp-spec-col">' + escapeHtml(row.label) + '</th>' +
+              cells +
+            '</tr>';
+          }).join('')
+        : '<tr><td colspan="' + (selected.length + 1) + '" class="cmp-no-diffs">جميع المواصفات بين المنتجات المختارة متطابقة تماماً.</td></tr>';
+
+      var waRowCells = selected.map(function (p) {
+        return '<td class="cmp-wa-cell">' +
+          '<button type="button" class="compact-wa-btn cmp-wa-btn" data-cmp-wa="' + escapeHtml(p.id) + '">' +
+            svgIcon('chat', 15) +
+            '<span>استفسر عبر واتساب</span>' +
+          '</button>' +
+        '</td>';
+      }).join('');
+
+      bodyHtml =
+        '<div class="cmp-table-card">' +
+          '<div class="cmp-table-scroll">' +
+            '<table class="cmp-table">' +
+              '<thead>' +
+                '<tr>' +
+                  '<th class="cmp-spec-col cmp-corner-th">' +
+                    '<span>المواصفات الفنية</span>' +
+                    '<small>الاختلافات مميزة بالأخضر</small>' +
+                  '</th>' +
+                  colHeadsHtml +
+                '</tr>' +
+              '</thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+              '<tfoot>' +
+                '<tr>' +
+                  '<th scope="row" class="cmp-spec-col cmp-wa-label">الاستفسار المباشر</th>' +
+                  waRowCells +
+                '</tr>' +
+              '</tfoot>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+    }
+
+    main.innerHTML =
+      '<div class="cat-banner">' +
+        '<div class="cat-banner-inner">' +
+          '<div class="breadcrumbs">' +
+            '<button type="button" class="crumb-btn" id="cmp-crumb-home">' + svgIcon('arrow_forward', 16) + '<span>' + escapeHtml(getText('backToHome')) + '</span></button>' +
+            '<span class="crumb-sep">/</span>' +
+            (cat ? '<button type="button" class="crumb-btn" id="cmp-crumb-cat">' + escapeHtml(cat.title) + '</button><span class="crumb-sep">/</span>' : '') +
+            '<span class="crumb-current">' + escapeHtml(pageTitle) + '</span>' +
+          '</div>' +
+          '<div class="cmp-banner-head">' +
+            '<div>' +
+              '<h1 class="cat-title">' + escapeHtml(pageTitle) + '</h1>' +
+              '<p class="cmp-sub">قارن المواصفات الفعلية جنباً إلى جنب لاتخاذ قرار الشراء الأنسب (' + selected.length + ' من 3 منتجات)</p>' +
+            '</div>' +
+            '<div class="cmp-toolbar">' +
+              '<label class="cmp-diff-toggle">' +
+                '<input type="checkbox" id="cmp-diff-only"' + (state.compareDiffOnly ? ' checked' : '') + '>' +
+                '<span>عرض الاختلافات فقط</span>' +
+              '</label>' +
+              ((selected.length < 3 && availableToAdd.length)
+                ? '<button type="button" class="btn-outline-green cmp-tool-btn" id="cmp-add-more-btn">' + svgIcon('plus', 16) + '<span>إضافة منتج آخر</span></button>'
+                : '') +
+              (selected.length
+                ? '<button type="button" class="cmp-clear-btn" id="cmp-clear-all">' + svgIcon('trash', 16) + '<span>إزالة الكل</span></button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cmp-wrap">' +
+        pickerHtml +
+        bodyHtml +
+        (cat ? '<div class="back-home-wrap"><button type="button" class="btn-back-outline" id="cmp-footer-cat">' + svgIcon('arrow_forward', 18) + '<span>العودة إلى ' + escapeHtml(cat.title) + '</span></button></div>' : '') +
+      '</div>';
+
+    document.getElementById('cmp-crumb-home').addEventListener('click', function () { navigate('/'); });
+    var cmpCatCrumb = document.getElementById('cmp-crumb-cat');
+    if (cmpCatCrumb && cat) cmpCatCrumb.addEventListener('click', function () { navigate('/category/' + cat.id); });
+    var cmpFooterCat = document.getElementById('cmp-footer-cat');
+    if (cmpFooterCat && cat) cmpFooterCat.addEventListener('click', function () { navigate('/category/' + cat.id); });
+    var cmpBackEmpty = document.getElementById('cmp-back-cat');
+    if (cmpBackEmpty && cat) cmpBackEmpty.addEventListener('click', function () { navigate('/category/' + cat.id); });
+
+    var diffCb = document.getElementById('cmp-diff-only');
+    if (diffCb) diffCb.addEventListener('change', function () { state.compareDiffOnly = !!diffCb.checked; renderCurrentRoute(); });
+
+    var clearBtn = document.getElementById('cmp-clear-all');
+    if (clearBtn) clearBtn.addEventListener('click', function () { clearCompareCategory(categoryId); });
+
+    var addBtn = document.getElementById('cmp-add-more-btn') || document.getElementById('cmp-open-add-empty');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        state.comparePickerOpen = !state.comparePickerOpen;
+        renderCurrentRoute();
+      });
+    }
+    var pickClose = document.getElementById('cmp-picker-close');
+    if (pickClose) pickClose.addEventListener('click', function () { state.comparePickerOpen = false; renderCurrentRoute(); });
+
+    main.querySelectorAll('[data-cmp-add]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pid = btn.getAttribute('data-cmp-add');
+        var list = getCompareIds(categoryId);
+        if (list.length < 3 && list.indexOf(pid) === -1) {
+          list.push(pid);
+          state.compareByCategory[categoryId] = list;
+          saveCompareState();
+          state.comparePickerOpen = false;
+          renderCurrentRoute();
+        }
+      });
+    });
+
+    main.querySelectorAll('[data-cmp-rm]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        removeCompareProductId(categoryId, btn.getAttribute('data-cmp-rm'));
+      });
+    });
+
+    main.querySelectorAll('[data-cmp-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        navigate('/product/' + btn.getAttribute('data-cmp-view'));
+      });
+    });
+
+    main.querySelectorAll('[data-cmp-zoom]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var idx = parseInt(el.getAttribute('data-cmp-zoom'), 10) || 0;
+        var imgs = selected.map(function (sp) { return sp.imageUrl; });
+        window.ALSADEEQ_VIEWER.open(imgs, idx);
+      });
+    });
+
+    main.querySelectorAll('[data-cmp-wa]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pid = btn.getAttribute('data-cmp-wa');
+        var prod = selected.find(function (sp) { return sp.id === pid; });
+        if (!prod) return;
+        var url = window.ALSADEEQ_WHATSAPP.buildComparisonWhatsAppUri({ phone: waPhone, product: prod });
+        window.open(url, '_blank', 'noopener');
+      });
+    });
+  }
+
   function ensureRouteDataLoaded(route) {
     var preload = window.__alsadeeqPreload;
-    if (route.type === 'category' && !state.verifiedCategories[route.categoryId]) {
+    if ((route.type === 'category' || route.type === 'compare') && !state.verifiedCategories[route.categoryId]) {
       var cid = route.categoryId;
       var catTimer = setTimeout(function () { activateFallbackCategoryProducts(cid); }, 3500);
       var p = preload ? preload.fetchCategoryProducts(cid) : Promise.resolve(null);
@@ -1034,6 +1606,10 @@
     var main = document.getElementById('main-content');
     if (route.type === 'category') {
       renderCategory(main, route.categoryId);
+    } else if (route.type === 'compare') {
+      renderCompare(main, route.categoryId);
+    } else if (route.type === 'about') {
+      renderAbout(main);
     } else if (route.type === 'product') {
       renderProductDetails(main, route.productId, route.photo);
     } else if (route.type === 'contact') {
@@ -1041,6 +1617,7 @@
     } else {
       renderHome(main);
     }
+    renderCompareDock();
   }
 
   function bootstrap() {

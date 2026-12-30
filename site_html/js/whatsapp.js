@@ -110,11 +110,34 @@ window.ALSADEEQ_WHATSAPP = (function () {
     return 'https://wa.me/' + normalized + '?text=' + encodeURIComponent(msg);
   }
 
+  function buildComparisonMessage(opts) {
+    var product = opts.product || {};
+    var base = opts.origin || PUBLIC_ORIGIN;
+    var name = String(product.name || '').trim();
+    var code = String(product.code || '').trim();
+    var label = code ? (name + ' (' + code + ')') : name;
+    var productUrl = base + '/#/product/' + encodeURIComponent(product.id || '');
+    return [
+      'السلام عليكم ورحمة الله وبركاته',
+      'بعد مقارنة المنتجات في موقع الصديق الصيفي، أرغب في الاستفسار عن ' + label + '، ومعرفة سعره ومدى توفره.',
+      '',
+      'رابط المنتج: ' + productUrl
+    ].join('\n');
+  }
+
+  function buildComparisonWhatsAppUri(opts) {
+    var normalized = normalizePhoneForWaMe(opts.phone);
+    var msg = buildComparisonMessage(opts);
+    return 'https://wa.me/' + normalized + '?text=' + encodeURIComponent(msg);
+  }
+
   return {
     PUBLIC_ORIGIN: PUBLIC_ORIGIN,
     DEFAULT_PHONE: DEFAULT_PHONE,
     buildInquiryMessage: buildInquiryMessage,
     buildWhatsAppUri: buildWhatsAppUri,
+    buildComparisonMessage: buildComparisonMessage,
+    buildComparisonWhatsAppUri: buildComparisonWhatsAppUri,
     normalizePhoneForWaMe: normalizePhoneForWaMe,
     resolveDirectImageUrl: resolveDirectImageUrl,
     resolveInquirySubject: resolveInquirySubject
