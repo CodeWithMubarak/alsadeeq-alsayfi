@@ -122,6 +122,11 @@ jobs:
           test -f site_html/_headers
           test -f site_html/_redirects
 
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Deploy Storefront to Netlify
         shell: bash
         env:
@@ -152,6 +157,11 @@ jobs:
           test -f build/admin/main.dart.js
           test -f build/admin/_headers
           test -f build/admin/_redirects
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       - name: Deploy Admin Portal to Netlify
         shell: bash
