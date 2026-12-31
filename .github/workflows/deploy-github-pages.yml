@@ -1,0 +1,61 @@
+name: Deploy Storefront & Admin to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'site_html/**'
+      - 'admin_html/**'
+      - 'assets/**'
+      - '.github/workflows/deploy-github-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build_pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble GitHub Pages bundle
+        shell: bash
+        run: |
+          rm -rf _pages_site
+          mkdir -p _pages_site/assets _pages_site/admin
+          cp -a site_html/. _pages_site/
+          cp -a assets/images assets/thumbs assets/fonts _pages_site/assets/
+          cp -a admin_html/. _pages_site/admin/
+          touch _pages_site/.nojekyll
+          touch _pages_site/admin/.nojekyll
+          test -f _pages_site/index.html
+          test -f _pages_site/css/styles.css
+          test -f _pages_site/js/app.js
+          test -f _pages_site/admin/index.html
+          test -f _pages_site/admin/css/admin.css
+          test -f _pages_site/admin/js/admin_app.js
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _pages_site
+
+  deploy_pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build_pages
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
